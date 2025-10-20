@@ -1,0 +1,11 @@
+scipy
+matplotlib
+seaborn
+pandas
+numpy
+
+torch
+fvcore
+
+ipykernel
+jupyter
