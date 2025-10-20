@@ -322,11 +322,16 @@ class CategoricalDiffusionModel(nn.Module):
         ) -> list[torch.Tensor]:
         batch_size = csi_src.size(0)
         assert len(conditions) == 4, len(conditions)
+        bs, ue, rb, pl = conditions
+        bs = bs.float()
+        ue = ue.float()
+        rb = rb.long()
+        pl = pl.long()
 
         timesteps = self.scheduler.rand_t(batch_size)
 
         timesteps_emb = self.timestep_embedding.forward(timesteps)
-        condition_emb = self.condition_encoder.forward(csi_src, *conditions)
+        condition_emb = self.condition_encoder.forward(csi_src, pl, rb, bs, ue)
         csi_corrupted = self.scheduler.q_sample(csi_tgt, timesteps)
 
         logits = self.denoiser.forward(csi_corrupted, timesteps_emb, condition_emb)
