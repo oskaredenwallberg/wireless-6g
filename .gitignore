@@ -1,4 +1,5 @@
 deprecated/
+data/
 .venv/
 *.DS_Store
 *.pdf
