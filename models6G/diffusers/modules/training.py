@@ -2,8 +2,8 @@ import torch
 from torch.utils.data import DataLoader
 from tqdm import tqdm
 
-from diffusion import CategoricalDiffusionModel
-from metrics import field_accuracies
+from .diffusion import CategoricalDiffusionModel
+from .metrics import field_accuracies
 
 class EarlyStopper:
     def __init__(self, patience: int):
