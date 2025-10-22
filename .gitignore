@@ -1,6 +1,6 @@
-deprecated/
-data/
+.deprecated/
 .venv/
+data/
 *.DS_Store
 *.pdf
 *.csv

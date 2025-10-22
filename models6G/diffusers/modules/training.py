@@ -2,6 +2,7 @@ import torch
 from torch.utils.data import DataLoader
 import time
 from tqdm import tqdm
+from datetime import datetime
 
 from .diffusion import CategoricalDiffusionModel
 from .metrics import head_accuracy, head_mae, combine_pmi, csi_predictions
@@ -119,6 +120,8 @@ def train(
         optimizer : torch.optim.Optimizer,
         device : str,
         epochs : int,
+        bs_number : int,
+        path : str,  # path to folder where results are stored
         patience : int = None,
     ) -> dict[str, dict[str, list]]:
     model.to(device)
@@ -136,6 +139,15 @@ def train(
             "time": [],
         }
     }
+
+    fields = ["ri", "cqi1", "cqi2", "i11", "i13", "pmi"]
+    cols = ["loss", *["acc_"+f for f in fields], *["mae_"+f for f in fields], "time", "when"]
+    
+    with open(path+f"trn/bs{bs_number}.csv", "a", encoding="utf-8") as f:
+        f.write(",".join(cols) + "\n")
+
+    with open(path+f"val/bs{bs_number}.csv", "a", encoding="utf-8") as f:
+        f.write(",".join(cols) + "\n")
 
     early_stopper = EarlyStopper(patience) if patience is not None else None
 
@@ -166,6 +178,12 @@ def train(
         accs_val = [round(a, ndigits=4) for a in accs_val]
         maes_val = [round(a, ndigits=4) for a in maes_val]
         time_val = round(time_val, ndigits=2)
+        
+        with open(path+f"trn/bs{bs_number}.csv", "a", encoding="utf-8") as f:
+            f.write(",".join(str(v) for v in [loss_trn, *accs_trn, *maes_trn, time_trn, datetime.now()]) + "\n")
+
+        with open(path+f"val/bs{bs_number}.csv", "a", encoding="utf-8") as f:
+            f.write(",".join(str(v) for v in [loss_val, *accs_val, *maes_val, time_val, datetime.now()]) + "\n")
         
         print(f"Epoch {e+1}  -  T: Loss {loss_trn}, MAEs: {maes_trn} ({time_trn}s)  -  V: Loss {loss_val}, MAEs: {maes_val} ({time_val}s)")
 
