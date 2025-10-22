@@ -1,15 +1,17 @@
 import torch
 
 def combine_pmi(csi: torch.Tensor) -> torch.Tensor:
+    device = csi.device
     assert csi.ndim == 2, csi.ndim
     assert csi.size(1) == 5, csi.shape
     assert csi.dtype == torch.long, csi.dtype
     ri, _, _, i11, i13 = csi.split([1,1,1,1,1], dim=1)
     ri = ri+1  # from index to normal values
 
-    assert torch.isin(ri, torch.tensor([1,2,3,4])).all(), (ri.min(), ri.max())
+    ri_values = torch.tensor([1,2,3,4], device=device)
+    assert torch.isin(ri, ri_values).all(), (ri.min(), ri.max())
     
-    pmi = torch.zeros((ri.size(0), 1), dtype=torch.long)
+    pmi = torch.zeros((ri.size(0), 1), dtype=torch.long, device=device)
     pmi[ri==1] = i11[ri==1].clip(min=0, max=23)
 
     pmi[(ri==2) & (i13< 3)] = i11[(ri==2) & (i13< 3)].clip(min=0, max=23)
@@ -37,7 +39,7 @@ def head_accuracy(predictions: torch.Tensor, labels: torch.Tensor):
 
 
 def head_mae(predictions: torch.Tensor, labels: torch.Tensor):
-    cardinalities = torch.tensor([4,16,16,24,5,72]) # ..CSI + PMI
+    cardinalities = torch.tensor([4,16,16,24,5,72], device=labels.device) # *CSI + PMI
     maes = predictions.sub(labels).abs().float().mean(dim=0)
     maes = maes / (cardinalities-1)
     assert maes.ndim == 1, maes.ndim
@@ -49,8 +51,8 @@ def head_mae(predictions: torch.Tensor, labels: torch.Tensor):
 
 def head_l1_brier(logits: torch.Tensor, labels: torch.Tensor):  # Linear Brier Score
     # uniform = 2 * (cardinalities - 1) / cardinalities.square()
-    cardinalities = torch.tensor([4,16,16,24,5])
-    l1_brier = torch.zeros(5)
+    cardinalities = torch.tensor([4,16,16,24,5], device=labels.device)  # *CSI + PMI
+    l1_brier = torch.zeros(5, device=labels.device)
     for i in range(5):
         onehots = torch.nn.functional.one_hot(labels[:,i], cardinalities[i])
         softmax = logits[i].softmax(dim=1)
@@ -60,7 +62,7 @@ def head_l1_brier(logits: torch.Tensor, labels: torch.Tensor):  # Linear Brier S
 
 
 def head_confidences(logits: torch.Tensor, labels: torch.Tensor):
-    return torch.tensor([l.softmax(dim=1).max(dim=1).values.mean() for l in logits])
+    return torch.tensor([l.softmax(dim=1).max(dim=1).values.mean() for l in logits], device=labels.device)
 
 
     

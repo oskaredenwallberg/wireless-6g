@@ -131,7 +131,7 @@ def to_dataloaders(
         drop_last=False,
     )
 
-    return train_dataloader, val_dataloader
+    return train_dataloader, val_dataloader, train_index, val_index
 
 
 

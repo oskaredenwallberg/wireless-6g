@@ -1,5 +1,6 @@
 import torch
 from torch.utils.data import DataLoader
+import time
 from tqdm import tqdm
 
 from .diffusion import CategoricalDiffusionModel
@@ -125,36 +126,48 @@ def train(
         "trn": {
             "loss": [],
             "accs": [],
-            "meas": [],
+            "maes": [],
+            "time": [],
         },
         "val": {
             "loss": [],
             "accs": [],
-            "meas": [],
+            "maes": [],
+            "time": [],
         }
     }
 
     early_stopper = EarlyStopper(patience) if patience is not None else None
 
     for e in range(epochs):
+        start = time.time()
         loss_trn, accs_trn, maes_trn = train_one_epoch(model, train_dataloader, optimizer, device)
+        time_trn = time.time() - start
+
+        start = time.time()
         loss_val, accs_val, maes_val = evaluate(model, val_dataloader, device)
+        time_val = time.time() - start
 
         history["trn"]["loss"].append(loss_trn)
         history["trn"]["accs"].append(accs_trn)
         history["trn"]["maes"].append(maes_trn)
+        history["trn"]["time"].append(time_trn)
+
         history["val"]["loss"].append(loss_val)
         history["val"]["accs"].append(accs_val)
         history["val"]["maes"].append(maes_val)
+        history["val"]["time"].append(time_val)
 
         loss_trn = round(loss_trn, ndigits=4)
         accs_trn = [round(a, ndigits=4) for a in accs_trn]
         maes_trn = [round(a, ndigits=4) for a in maes_trn]
+        time_trn = round(time_trn, ndigits=2)
         loss_val = round(loss_val, ndigits=4)
         accs_val = [round(a, ndigits=4) for a in accs_val]
         maes_val = [round(a, ndigits=4) for a in maes_val]
+        time_val = round(time_val, ndigits=2)
         
-        print(f"Epoch {e+1}  -  T: Loss {loss_trn}, MAEs: {maes_trn}  -  V: Loss {loss_val}, MAEs: {maes_val}")
+        print(f"Epoch {e+1}  -  T: Loss {loss_trn}, MAEs: {maes_trn} ({time_trn}s)  -  V: Loss {loss_val}, MAEs: {maes_val} ({time_val}s)")
 
         if early_stopper is not None and early_stopper.check(loss_val):
             print(f"Stopped training at epoch {e+1} due to early stopping.")
