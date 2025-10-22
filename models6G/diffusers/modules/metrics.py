@@ -22,7 +22,7 @@ def combine_pmi(csi: torch.Tensor) -> torch.Tensor:
     return torch.cat([csi[:,:3], pmi], dim=1).long()
 
 
-def csi_predictions(logits: torch.Tensor) -> torch.Tensor:
+def csi_predictions(logits: list[torch.Tensor]) -> torch.Tensor:
     return torch.stack([torch.argmax(l, dim=1) for l in logits], dim=1).long()
 
 
@@ -30,18 +30,20 @@ def csi_predictions(logits: torch.Tensor) -> torch.Tensor:
 def head_accuracy(predictions: torch.Tensor, labels: torch.Tensor):
     accuracies = predictions.eq(labels).float().mean(dim=0)
     assert accuracies.ndim == 1, accuracies.ndim
-    assert accuracies.size(0) == 4, accuracies.shape
+    assert accuracies.shape == (6,), accuracies.shape
     assert accuracies.dtype == torch.float32, accuracies.dtype
     return accuracies
 
 
+
 def head_mae(predictions: torch.Tensor, labels: torch.Tensor):
-    cardinalities = torch.tensor([4,16,16,72])
+    cardinalities = torch.tensor([4,16,16,24,5,72]) # ..CSI + PMI
     maes = predictions.sub(labels).abs().float().mean(dim=0)
     maes = maes / (cardinalities-1)
     assert maes.ndim == 1, maes.ndim
-    assert maes.size(0) == 4, maes.shape
+    assert maes.shape == (6,), maes.shape
     assert maes.dtype == torch.float32, maes.dtype
+
     return maes
 
 
@@ -83,22 +85,20 @@ def main():
 
     labels = torch.tensor([
         [ 1,  0,  3,  2,  0],
-        [ 1,  3,  2,  5,  2],
-        [ 2,  8,  0, 21,  3],
-        [ 3,  5,  4,  0,  4],
-        [ 3,  7,  6,  3,  4],
+        [ 0,  3,  2,  5,  2],
+        [ 2,  8,  0, 19,  3],
+        [ 2,  5,  4,  0,  4],
+        [ 3,  7,  6,  4,  4],
         [ 2,  5,  5,  5,  3],
-        [ 1, 14,  8, 19,  4],
-        [ 2,  0,  0,  0,  0],
-        [ 3, 11,  9, 14,  2],
+        [ 2, 14,  8, 21,  4],
+        [ 1,  0,  0,  1,  0],
+        [ 0, 11,  9, 14,  2],
         [ 3,  5,  4,  5,  3]
     ])
-
 
     batch_size = labels.size(0)
     assert labels.shape == (batch_size, 5), labels.shape
     assert labels.dtype == torch.long, labels.dtype
-
 
     confidences = head_confidences(logits, labels)
     print(confidences)
@@ -106,16 +106,16 @@ def main():
     # l1_brier = head_l1_brier(logits, labels)
     # print(l1_brier)
 
-    # predictions = csi_predictions(logits)
-    # predictions = combine_pmi(predictions)
-    # labels      = combine_pmi(labels)
-    # assert predictions.shape == labels.shape == (batch_size, 4), predictions.shape
+    predictions = csi_predictions(logits)
+    predictions = torch.cat([predictions, combine_pmi(predictions)[:,-1].unsqueeze(1)], dim=1)
+    labels = torch.cat([labels, combine_pmi(labels)[:,-1].unsqueeze(1)], dim=1)
+    assert predictions.shape == labels.shape == (batch_size, 6), predictions.shape
 
-    # accs = head_accuracy(predictions, labels)
-    # print(accs)
+    accs = head_accuracy(predictions, labels)
+    print(accs)
 
-    # maes = head_mae(predictions, labels)
-    # print(maes)
+    maes = head_mae(predictions, labels)
+    print(maes)
 
 
 

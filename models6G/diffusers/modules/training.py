@@ -3,7 +3,7 @@ from torch.utils.data import DataLoader
 from tqdm import tqdm
 
 from .diffusion import CategoricalDiffusionModel
-from .metrics import field_accuracies
+from .metrics import head_accuracy, head_mae, combine_pmi, csi_predictions
 
 class EarlyStopper:
     def __init__(self, patience: int):
@@ -37,7 +37,8 @@ def train_one_epoch(
     model.train()
     n_batches = 0
     running_loss = 0.0
-    running_accs = torch.zeros(5, dtype=torch.float32, device=device)
+    running_accs = torch.zeros(6, dtype=torch.float32, device=device)
+    running_maes = torch.zeros(6, dtype=torch.float32, device=device)
     
     for csi_src, csi_tgt, *conditions in tqdm(dataloader):
         csi_src: torch.Tensor
@@ -50,7 +51,12 @@ def train_one_epoch(
         logits = model.forward(csi_src, csi_tgt, conditions)
         loss = model.denoiser.ce_loss(logits, csi_tgt)
 
-        running_accs += field_accuracies(logits, csi_tgt)
+        csi_prd = csi_predictions(logits)
+        csi_prd = torch.cat([csi_prd, combine_pmi(csi_prd)[:,-1].unsqueeze(1)], dim=1)
+        csi_tgt = torch.cat([csi_tgt, combine_pmi(csi_tgt)[:,-1].unsqueeze(1)], dim=1)
+
+        running_accs += head_accuracy(csi_prd, csi_tgt)
+        running_maes += head_mae(csi_prd, csi_tgt)
 
         optimizer.zero_grad(set_to_none=True)  # clear param.grad
         loss.backward()                        # compute new grad
@@ -61,8 +67,9 @@ def train_one_epoch(
 
     mean_loss = running_loss / n_batches
     mean_accs = (running_accs / n_batches).tolist()
+    mean_maes = (running_maes / n_batches).tolist()
 
-    return mean_loss, mean_accs
+    return mean_loss, mean_accs, mean_maes
 
 
 def evaluate(
@@ -73,7 +80,8 @@ def evaluate(
     model.eval()
     n_batches = 0
     running_loss = 0.0
-    running_accs = torch.zeros(5, dtype=torch.float32, device=device)
+    running_accs = torch.zeros(6, dtype=torch.float32, device=device)
+    running_maes = torch.zeros(6, dtype=torch.float32, device=device)
 
     with torch.no_grad():
         for csi_src, csi_tgt, *conditions in dataloader:
@@ -87,15 +95,21 @@ def evaluate(
             logits = model.forward(csi_src, csi_tgt, conditions)
             loss = model.denoiser.ce_loss(logits, csi_tgt)
 
-            running_accs += field_accuracies(logits, csi_tgt)
+            csi_prd = csi_predictions(logits)
+            csi_prd = torch.cat([csi_prd, combine_pmi(csi_prd)[:,-1].unsqueeze(1)], dim=1)
+            csi_tgt = torch.cat([csi_tgt, combine_pmi(csi_tgt)[:,-1].unsqueeze(1)], dim=1)
+
+            running_accs += head_accuracy(csi_prd, csi_tgt)
+            running_maes += head_mae(csi_prd, csi_tgt)
 
             running_loss += loss.item()
             n_batches += 1
 
     mean_loss = running_loss / n_batches
     mean_accs = (running_accs / n_batches).tolist()
+    mean_maes = (running_maes / n_batches).tolist()
 
-    return mean_loss, mean_accs
+    return mean_loss, mean_accs, mean_maes
 
 def train(
         model : CategoricalDiffusionModel,
@@ -108,35 +122,41 @@ def train(
     ) -> dict[str, dict[str, list]]:
     model.to(device)
     history = {
-        "train": {
+        "trn": {
             "loss": [],
             "accs": [],
+            "meas": [],
         },
         "val": {
             "loss": [],
             "accs": [],
+            "meas": [],
         }
     }
 
     early_stopper = EarlyStopper(patience) if patience is not None else None
 
     for e in range(epochs):
-        train_loss, train_accs = train_one_epoch(model, train_dataloader, optimizer, device)
-        val_loss, val_accs = evaluate(model, val_dataloader, device)
+        loss_trn, accs_trn, maes_trn = train_one_epoch(model, train_dataloader, optimizer, device)
+        loss_val, accs_val, maes_val = evaluate(model, val_dataloader, device)
 
-        history["train"]["loss"].append(train_loss)
-        history["train"]["accs"].append(train_accs)
-        history["val"]["loss"].append(val_loss)
-        history["val"]["accs"].append(val_accs)
+        history["trn"]["loss"].append(loss_trn)
+        history["trn"]["accs"].append(accs_trn)
+        history["trn"]["maes"].append(maes_trn)
+        history["val"]["loss"].append(loss_val)
+        history["val"]["accs"].append(accs_val)
+        history["val"]["maes"].append(maes_val)
 
-        train_loss = round(train_loss, ndigits=4)
-        train_accs = [round(a, ndigits=4) for a in train_accs]
-        val_loss = round(val_loss, ndigits=4)
-        val_accs = [round(a, ndigits=4) for a in val_accs]
+        loss_trn = round(loss_trn, ndigits=4)
+        accs_trn = [round(a, ndigits=4) for a in accs_trn]
+        maes_trn = [round(a, ndigits=4) for a in maes_trn]
+        loss_val = round(loss_val, ndigits=4)
+        accs_val = [round(a, ndigits=4) for a in accs_val]
+        maes_val = [round(a, ndigits=4) for a in maes_val]
+        
+        print(f"Epoch {e+1}  -  T: Loss {loss_trn}, MAEs: {maes_trn}  -  V: Loss {loss_val}, MAEs: {maes_val}")
 
-        print(f"Epoch {e+1}  -  T: Loss {train_loss}, Accs: {train_accs}  -  V: Loss {val_loss}, Accs: {val_accs}")
-
-        if early_stopper is not None and early_stopper.check(val_loss):
+        if early_stopper is not None and early_stopper.check(loss_val):
             print(f"Stopped training at epoch {e+1} due to early stopping.")
             break
     

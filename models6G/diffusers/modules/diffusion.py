@@ -322,11 +322,11 @@ class CategoricalDiffusionModel(nn.Module):
         ) -> list[torch.Tensor]:
         batch_size = csi_src.size(0)
         assert len(conditions) == 4, len(conditions)
-        bs, ue, rb, pl = conditions
+        pl, rb, bs, ue = conditions
+        pl = pl.long()
+        rb = rb.long()
         bs = bs.float()
         ue = ue.float()
-        rb = rb.long()
-        pl = pl.long()
 
         timesteps = self.scheduler.rand_t(batch_size)
 
