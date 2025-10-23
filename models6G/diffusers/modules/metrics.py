@@ -47,7 +47,8 @@ def head_mae(predictions: torch.Tensor, labels: torch.Tensor):
     return maes
 
 def head_confidence(logits: torch.Tensor):
-    return torch.tensor([l.softmax(dim=1).max(dim=1).values.mean() for l in logits])
+    confidence = torch.tensor([l.softmax(dim=1).max(dim=1).values.mean() for l in logits]).float()
+    return confidence.to(logits[0].device)
 
 
 def head_l1_brier(logits: torch.Tensor, labels: torch.Tensor):  # Linear Brier Score
