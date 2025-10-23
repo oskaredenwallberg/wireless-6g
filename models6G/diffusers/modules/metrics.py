@@ -36,8 +36,6 @@ def head_accuracy(predictions: torch.Tensor, labels: torch.Tensor):
     assert accuracies.dtype == torch.float32, accuracies.dtype
     return accuracies
 
-
-
 def head_mae(predictions: torch.Tensor, labels: torch.Tensor):
     cardinalities = torch.tensor([4,16,16,24,5,72], device=labels.device) # *CSI + PMI
     maes = predictions.sub(labels).abs().float().mean(dim=0)
@@ -47,6 +45,9 @@ def head_mae(predictions: torch.Tensor, labels: torch.Tensor):
     assert maes.dtype == torch.float32, maes.dtype
 
     return maes
+
+def head_confidence(logits: torch.Tensor):
+    return torch.tensor([l.softmax(dim=1).max(dim=1).values.mean() for l in logits])
 
 
 def head_l1_brier(logits: torch.Tensor, labels: torch.Tensor):  # Linear Brier Score
@@ -59,14 +60,6 @@ def head_l1_brier(logits: torch.Tensor, labels: torch.Tensor):  # Linear Brier S
         l1_brier[i] = (onehots - softmax).abs().mean()# / uniform[i]  # Normalize?
         
     return l1_brier
-
-
-def head_confidences(logits: torch.Tensor, labels: torch.Tensor):
-    return torch.tensor([l.softmax(dim=1).max(dim=1).values.mean() for l in logits], device=labels.device)
-
-
-    
-
 
 
 
@@ -102,22 +95,46 @@ def main():
     assert labels.shape == (batch_size, 5), labels.shape
     assert labels.dtype == torch.long, labels.dtype
 
-    confidences = head_confidences(logits, labels)
+    confidences = head_confidence(logits)
     print(confidences)
+    
 
     # l1_brier = head_l1_brier(logits, labels)
     # print(l1_brier)
 
-    predictions = csi_predictions(logits)
-    predictions = torch.cat([predictions, combine_pmi(predictions)[:,-1].unsqueeze(1)], dim=1)
-    labels = torch.cat([labels, combine_pmi(labels)[:,-1].unsqueeze(1)], dim=1)
-    assert predictions.shape == labels.shape == (batch_size, 6), predictions.shape
+    # predictions = csi_predictions(logits)
+    # predictions = torch.cat([predictions, combine_pmi(predictions)[:,-1].unsqueeze(1)], dim=1)
+    # labels = torch.cat([labels, combine_pmi(labels)[:,-1].unsqueeze(1)], dim=1)
+    # assert predictions.shape == labels.shape == (batch_size, 6), predictions.shape
 
-    accs = head_accuracy(predictions, labels)
-    print(accs)
+    # accs = head_accuracy(predictions, labels)
+    # print(accs)
 
-    maes = head_mae(predictions, labels)
-    print(maes)
+    # maes = head_mae(predictions, labels)
+    # print(maes)
+
+
+
+
+
+    # Epoch 1
+    0.6938,0.3603,0.6156,0.2636,0.7183,0.2223   # accuracy
+    0.6807,0.3136,0.5542,0.1745,0.6974          # confidence
+    0.1562,0.2315,0.2306,0.2501,0.1984,0.1659   # MAE
+
+    # Epoch 135
+    0.9780,0.7940,0.8865,0.7358,0.9380,0.7128   # accuracy
+    0.9781,0.8015,0.8856,0.7700,0.9426          # confidence
+    0.0074,0.019,0.0161,0.0899,0.0267,0.0485    # MAE
+
+    # They’re close because your model is well calibrated 
+    # — meaning its predicted probabilities (confidence) 
+    #   correspond closely to actual correctness (accuracy).
+
+    # If your model predicts a class with 0.80 average softmax 
+    # confidence, and that class is correct about 80 % of the 
+    # time, it’s calibrated.
+
 
 
 
