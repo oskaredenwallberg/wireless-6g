@@ -142,10 +142,10 @@ def to_dataloaders(
     Get a subset of the data using the size parameter. How many samples to include.
     """
     n = data.size(0)
-    size = n if size is None else size  # adjust training size
     index = torch.arange(n)
     assert data.size(0) == n, data.shape
     assert size < n if size is not None else True
+    size = n if size is None else size  # adjust training size
 
     # splits
 
