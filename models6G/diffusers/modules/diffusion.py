@@ -270,12 +270,22 @@ class CategoricalSampler(nn.Module):
     def sample(
             self,
             condition_emb : torch.Tensor,
+            T : int = None, # Used to override, only using specified number of reversing time steps
         ) -> torch.Tensor:
+            assert T > 0 if T is not None else True, T
             assert condition_emb.ndim == 2, condition_emb.ndim
+            T = self.T if T is None else T
             device = condition_emb.device
             batch_size = condition_emb.size(0)
-            csi_t = torch.zeros((batch_size, 5), dtype=torch.long, device=device)
-            countdown = torch.arange(self.T-1, -1, -1, dtype=torch.long, device=device)
+            # csi_t = torch.zeros((batch_size, 5), dtype=torch.long, device=device)
+            csi_t = torch.cat([
+                torch.randint(0, 4, size=(batch_size,1), dtype=torch.long, device=device),
+                torch.randint(0, 16, size=(batch_size,1), dtype=torch.long, device=device),
+                torch.randint(0, 16, size=(batch_size,1), dtype=torch.long, device=device),
+                torch.randint(0, 24, size=(batch_size,1), dtype=torch.long, device=device),
+                torch.randint(0, 5, size=(batch_size,1), dtype=torch.long, device=device),
+            ], dim=1)
+            countdown = torch.arange(T-1, -1, -1, dtype=torch.long, device=device)
 
             for t in countdown:
                 tt = torch.full((batch_size,), t, dtype=torch.long, device=device)
