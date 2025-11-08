@@ -141,28 +141,30 @@ def to_dataloaders(
 
     Get a subset of the data using the size parameter. How many samples to include.
     """
-
     n = data.size(0)
+    size = n if size is None else size  # adjust training size
+    index = torch.arange(n)
     assert data.size(0) == n, data.shape
     assert size < n if size is not None else True
 
-    index = torch.arange(n)
-
     # splits
-    n = size if size is not None else n  # adjust final size
-    s1 = int((1-val_ratio-tst_ratio) * n)
-    s2 = int((1-tst_ratio) * n)
-    trn_index, val_index, tst_index = index[:s1], index[s1:s2], index[s2:n]
 
-    assert trn_index.size(0) == s1,    trn_index.shape
-    assert val_index.size(0) == s2-s1, val_index.shape
-    assert tst_index.size(0) == n-s2,  tst_index.shape
+    stop_trn  = round((1-tst_ratio-val_ratio) * size)
+    start_val = round((1-tst_ratio-val_ratio) * n)
+    start_tst = round((1-tst_ratio) * n)
+    
+    s_trn = slice(0, stop_trn)
+    s_val = slice(start_val, start_tst)
+    s_tst = slice(start_tst, n)
+    trn_index, val_index, tst_index = index[s_trn], index[s_val], index[s_tst]
+
+    assert trn_index.size(0) == stop_trn,            trn_index.shape
+    assert val_index.size(0) == start_tst-start_val, val_index.shape
+    assert tst_index.size(0) == n-start_tst,         tst_index.shape
 
     components = data.split(component_splits, dim=-1)
     dataset = TensorDataset(*components)
     dataset_trn, dataset_val, dataset_tst = Subset(dataset, trn_index), Subset(dataset, val_index), Subset(dataset, tst_index)
-
-    print(len(dataset_trn), len(dataset_val), len(dataset_tst))
 
     dataloader_trn = DataLoader(
         dataset=dataset_trn,

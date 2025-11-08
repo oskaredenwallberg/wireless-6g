@@ -222,6 +222,7 @@ def train(
         dataloader_trn : DataLoader,
         dataloader_val : DataLoader,
         optimizer : torch.optim.Optimizer,
+        scheduler : torch.optim.lr_scheduler.CosineAnnealingWarmRestarts,
         loss_fn : nn.Module,
         device : str,
         epochs : int,
@@ -249,6 +250,8 @@ def train(
         start = time.time()
         loss_val, accs_val, maes_val = evaluate(model, dataloader_val, loss_fn, device)
         time_val = time.time() - start
+
+        scheduler.step()
 
         loss_trn = [round(l, ndigits=4) for l in loss_trn]
         accs_trn = [round(a, ndigits=4) for a in accs_trn]
