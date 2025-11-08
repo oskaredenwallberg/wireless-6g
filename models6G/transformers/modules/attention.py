@@ -1,6 +1,7 @@
 import torch
 import torch.nn as nn
 import math
+from .encoding import RotaryPositionalEmbedding
 
 
 class MultiHeadSelfAttention(nn.Module):  # For encoder
@@ -11,21 +12,23 @@ class MultiHeadSelfAttention(nn.Module):  # For encoder
             dropout : float,
         ):
         super().__init__()
-        # includes dropout for regularisation
-
         self.embed_dim = embed_dim
         self.num_heads = num_heads
 
         # embed_dim must be divisible by num_heads
-        assert embed_dim % num_heads == 0, "Model dimension must be divisible by the number of attention heads."
+        assert embed_dim % num_heads == 0, (embed_dim, num_heads)
         self.d_k = embed_dim // num_heads
+        assert self.d_k % 2 == 0, self.d_k
+
+        self.rope = RotaryPositionalEmbedding()
 
         self.linear_proj_qkv = nn.Linear(embed_dim, 3*embed_dim)
         self.softmax = nn.Softmax(dim=-1)  # axis to normalise over
-        self.dropout = nn.Dropout(p=dropout)
+        self.attn_dropout = nn.Dropout(p=dropout)  # includes dropout for regularisation
+        self.proj_dropout = nn.Dropout(p=0.5*dropout)
         self.linear_out = nn.Linear(embed_dim, embed_dim)  # context sharing across heads
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
+    def forward(self, x: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
         # x has shape [B, 100, 512], we have 8 attention heads
         batch_size, num_tokens, _ = x.shape
 
@@ -38,9 +41,19 @@ class MultiHeadSelfAttention(nn.Module):  # For encoder
         k = k.view(batch_size, num_tokens, self.num_heads, self.d_k).transpose(1, 2).contiguous()
         v = v.view(batch_size, num_tokens, self.num_heads, self.d_k).transpose(1, 2).contiguous()
 
+        # apply RoPE to q and k, per head
+        # x' = x * cos(O) - y * sin(O)
+        # y' = x * sin(O) + y * cos(O)
+        q, k = self.rope.forward(q, k)
+
         # scaled dot-product attention
-        attention_matrix = self.softmax(torch.matmul(q, k.transpose(2, 3)) / math.sqrt(self.d_k))  # [B, 8, 100, 100]
-        attention_matrix = self.dropout(attention_matrix)
+        attention_matrix = torch.matmul(q, k.transpose(2, 3)) / math.sqrt(self.d_k)
+        # mask as a form of virtual padding for missing tokens
+        if mask is not None:
+            attention_matrix += mask
+        # softmax
+        attention_matrix = self.softmax(attention_matrix)  # [B, 8, 100, 100]
+        attention_matrix = self.attn_dropout(attention_matrix)
 
         # contex, as weighted sum of values
         context = torch.matmul(attention_matrix, v)  # [B, 8, 100, 64]
@@ -50,9 +63,10 @@ class MultiHeadSelfAttention(nn.Module):  # For encoder
 
         # cross-head context sharing
         out = self.linear_out(context)  # [B, 100, 512]
+        out = self.proj_dropout(out)
 
         return out
-    
+
 
 class MultiHeadCrossAttention(nn.Module):  # For decoder
     def __init__(

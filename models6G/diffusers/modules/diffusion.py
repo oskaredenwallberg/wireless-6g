@@ -384,6 +384,9 @@ def main():
     csi_t = categorical_scheduler.q_sample(csi_tw, t)
     print(t.shape, csi_t.shape)
     print(csi_tw.eq(csi_t).all().all())
+    
+
+    quit()
 
     # test timestep embedding
     timestep_embedding = TimestepEmbedding(T=T, time_dim=time_dim)
