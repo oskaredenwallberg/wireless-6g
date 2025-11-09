@@ -2,7 +2,6 @@
 .venv/
 data/
 results/
-results_tr/
 *.DS_Store
 *.pdf
 *.csv
