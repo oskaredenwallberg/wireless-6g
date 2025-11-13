@@ -71,10 +71,22 @@ class ProximityCrossEntropyLoss(nn.Module):
         self.k = k
         self.tau = tau
         self.wrap = wrap
+        self.distance_matricies = [
+            self.distance_matrix(k[j], wrap[j], device) 
+            for j in range(self.n_fields)
+        ]
         self.proximity_matricies = [
             self.proximity_matrix(k[j], tau[j], wrap[j], device) 
             for j in range(self.n_fields)
         ]
+
+    def distance_matrix(self, k: int, wrap: bool, device: torch.device):
+        f_prox = lambda i, j: min(abs(i-j), k - abs(i-j)) if wrap else abs(i-j)
+        prox_matrix = torch.tensor(
+            [[f_prox(i,j) for j in range(k)] for i in range(k)],
+            device=device
+        ).float()
+        return prox_matrix
 
     def proximity_matrix(self, k: int, tau: float, wrap: bool, device: torch.device):
         f_prox = lambda i, j: min(abs(i-j), k - abs(i-j)) if wrap else abs(i-j)
