@@ -1,0 +1,36 @@
+
+function Rate=RICQItoRate(RI,CQI) %input RI CQI，output Rate
+
+if CQI==15
+    Rate=733.392*RI*10*100;
+elseif CQI==14
+    Rate=675.576*RI*10*100;
+elseif CQI==13
+    Rate=597.168*RI*10*100;
+elseif CQI==12
+    Rate=514.8*RI*10*100;
+elseif CQI==11
+    Rate=438.768*RI*10*100;
+elseif CQI==10
+    Rate=360.36*RI*10*100;
+elseif CQI==9
+    Rate=317.856*RI*10*100;
+elseif CQI==8
+    Rate=252.912*RI*10*100;
+elseif CQI==7
+    Rate=194.832*RI*10*100;
+elseif CQI==6
+    Rate=155.232*RI*10*100;
+elseif CQI==5
+    Rate=115.632*RI*10*100;
+elseif CQI==4
+    Rate=79.464*RI*10*100;
+elseif CQI==3
+    Rate=49.632*RI*10*100;
+elseif CQI==2
+    Rate=30.888*RI*10*100;
+elseif CQI==1
+    Rate=20.064*RI*10*100;
+elseif CQI==0
+    Rate=0;
+end

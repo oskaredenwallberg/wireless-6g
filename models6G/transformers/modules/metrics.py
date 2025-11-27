@@ -1,5 +1,42 @@
 import torch
 
+#########################  POWER ALLOCATION  ##########################
+
+RATE_LOOKUP = torch.tensor([
+    0, 20.064, 30.888, 49.632, 79.464, 115.632, 
+    155.232, 194.832, 252.912, 317.856, 360.360, 
+    438.768, 514.800, 597.168, 675.576, 733.392,
+], dtype=torch.float32).mul(10 * 100)
+
+def _rate(ri: torch.Tensor, cqi: torch.Tensor) -> torch.Tensor:
+    assert ((1 <= ri).all() & (ri <= 4).all()), (ri.min(), ri.max())
+    assert ((0 <= cqi).all() & (cqi <= 15).all()), (cqi.min(), cqi.max())
+    assert ri.shape == cqi.shape, (ri.shape, cqi.shape)
+    RATE_LOOKUP.to(ri.device)
+    return ri * RATE_LOOKUP[cqi]
+
+def rate_total(ri: torch.Tensor, cqi1: torch.Tensor, cqi2: torch.Tensor) -> torch.Tensor:
+    ri += 1  # shift to 1..4 from 0..3
+    assert ((1 <= ri).all() & (ri <= 4).all()), (ri.min(), ri.max())
+    assert ((0 <= cqi1).all() & (cqi1 <= 15).all()), (cqi1.min(), cqi1.max())
+    assert ((0 <= cqi2).all() & (cqi2 <= 15).all()), (cqi2.min(), cqi2.max())
+    assert ri.shape == cqi1.shape == cqi2.shape, (ri.shape, cqi1.shape, cqi2.shape)
+    ones = torch.ones_like(ri)
+    cw1 = _rate(ones, cqi1)
+    cw2 = _rate(ones, cqi2)
+
+    total_rate = torch.zeros_like(ri, device=ri.device, dtype=torch.float)
+    total_rate[ri==1] = cw1[ri==1]
+    total_rate[ri==2] = cw1[ri==2] + cw2[ri==2]
+    total_rate[ri==3] = cw1[ri==3] + 2*cw2[ri==3]
+    total_rate[ri==4] = 2*cw1[ri==4] + 2*cw2[ri==4]
+    
+    return total_rate
+
+
+
+######################### CSI TRANSFORMATION ##########################
+
 def combine_pmi(csi: torch.Tensor) -> torch.Tensor:
     device = csi.device
     assert csi.ndim == 2, csi.ndim
@@ -23,11 +60,8 @@ def combine_pmi(csi: torch.Tensor) -> torch.Tensor:
 
     return pmi.long()
 
-
 def csi_predictions(logits: list[torch.Tensor]) -> torch.Tensor:
     return torch.stack([torch.argmax(l, dim=1) for l in logits], dim=1).long()
-
-
 
 def head_accuracy(predictions: torch.Tensor, labels: torch.Tensor):
     accuracies = predictions.eq(labels).float().mean(dim=0)
@@ -55,99 +89,37 @@ def head_mae(predictions: torch.Tensor, labels: torch.Tensor):
 
     return maes
 
+# def head_confidence(logits: torch.Tensor):
+#     confidence = torch.stack([l.softmax(dim=1).max(dim=1).values.mean().detach() for l in logits]).float()
+#     return confidence.to(logits[0].device)
 
-def head_confidence(logits: torch.Tensor):
-    confidence = torch.stack([l.softmax(dim=1).max(dim=1).values.mean().detach() for l in logits]).float()
-    return confidence.to(logits[0].device)
 
-
-def head_l1_brier(logits: torch.Tensor, labels: torch.Tensor):  # Linear Brier Score
-    # uniform = 2 * (cardinalities - 1) / cardinalities.square()
-    cardinalities = torch.tensor([4,16,16,24,5], device=labels.device)  # *CSI + PMI
-    l1_brier = torch.zeros(5, device=labels.device)
-    for i in range(5):
-        onehots = torch.nn.functional.one_hot(labels[:,i], cardinalities[i])
-        softmax = logits[i].softmax(dim=1)
-        l1_brier[i] = (onehots - softmax).abs().mean()# / uniform[i]  # Normalize?
+# def head_l1_brier(logits: torch.Tensor, labels: torch.Tensor):  # Linear Brier Score
+#     # uniform = 2 * (cardinalities - 1) / cardinalities.square()
+#     cardinalities = torch.tensor([4,16,16,24,5], device=labels.device)  # *CSI + PMI
+#     l1_brier = torch.zeros(5, device=labels.device)
+#     for i in range(5):
+#         onehots = torch.nn.functional.one_hot(labels[:,i], cardinalities[i])
+#         softmax = logits[i].softmax(dim=1)
+#         l1_brier[i] = (onehots - softmax).abs().mean()# / uniform[i]  # Normalize?
         
-    return l1_brier
+#     return l1_brier
+
 
 
 
 def main():
-    # logits (10 × num_classes) and integer labels for each head
-    logits = torch.tensor([
-        [3.2, 1.1, 0.8, 0.2, 1.2, 0.5, 2.7, 1.1, 0.9, 0.2, 0.3, 0.1, 0.5, 0.8, 0.7, 1.0, 0.3, 0.2, 0.1, 0.0, 1.3, 0.2, 2.6, 1.3, 1.0, 0.4, 0.6, 0.6, 0.4, 0.5, 0.6, 1.0, 0.2, 0.5, 0.3, 0.3, 1.1, 0.9, 2.4, 0.7, 0.3, 0.1, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2.1, 1.5, 0.9, 0.4, 0.3],
-        [0.5, 2.3, 1.9, 0.1, 0.4, 0.3, 0.5, 2.6, 1.9, 0.2, 0.3, 0.4, 0.9, 1.1, 0.5, 0.2, 0.1, 0.1, 0.2, 0.0, 0.1, 0.5, 0.4, 2.8, 2.2, 0.1, 0.2, 0.2, 1.2, 0.5, 0.5, 0.6, 0.1, 0.3, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 1.8, 2.2, 1.0, 0.4, 0.2, 0.1, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5, 1.9, 2.4, 0.7, 0.4],
-        [0.4, 0.6, 2.2, 1.9, 2.4, 1.1, 0.9, 0.8, 0.6, 0.4, 0.3, 0.1, 0.2, 0.1, 0.5, 0.4, 0.2, 0.1, 0.1, 0.1, 2.8, 1.6, 0.9, 0.7, 0.5, 0.5, 0.5, 0.2, 0.3, 0.0, 0.8, 0.4, 0.0, 0.1, 0.2, 0.0, 0.9, 1.2, 0.5, 0.2, 0.1, 0.3, 0.6, 1.4, 2.1, 0.8, 0.5, 0.2, 0.1, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.8, 0.9, 1.5, 2.1, 0.7],
-        [1.5, 2.8, 0.2, 0.1, 0.3, 0.4, 0.6, 0.9, 1.1, 2.4, 1.2, 0.9, 0.5, 0.3, 0.2, 0.1, 0.0, 0.0, 0.0, 0.0, 0.3, 0.6, 0.4, 1.3, 1.4, 2.6, 1.1, 0.6, 0.8, 0.1, 0.3, 0.3, 0.1, 0.1, 0.2, 0.2, 2.2, 1.3, 0.8, 0.4, 0.2, 0.1, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.4, 0.3, 0.5, 2.1, 1.9],
-        [2.1, 1.7, 0.5, 0.2, 1.1, 0.9, 0.7, 0.4, 0.2, 1.5, 2.2, 1.3, 0.8, 0.4, 0.3, 0.2, 0.1, 0.0, 0.0, 0.0, 1.0, 1.0, 1.1, 0.1, 0.1, 1.1, 2.2, 1.0, 0.9, 0.6, 0.5, 0.8, 0.1, 0.5, 0.1, 0.1, 0.3, 0.5, 1.4, 2.1, 0.9, 0.3, 0.1, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2.2, 1.3, 0.8, 0.4, 0.2],
-        [0.2, 0.4, 0.8, 2.1, 0.2, 0.3, 0.4, 0.5, 1.6, 2.1, 0.9, 0.7, 0.5, 0.4, 0.2, 0.2, 0.1, 0.0, 0.0, 0.0, 0.4, 0.3, 0.4, 0.9, 1.5, 1.9, 0.4, 0.7, 0.9, 0.6, 0.2, 0.2, 0.1, 0.2, 0.0, 0.4, 0.1, 0.3, 0.6, 1.2, 1.9, 2.3, 0.8, 0.5, 0.2, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.3, 0.5, 1.4, 2.1, 0.9],
-        [1.3, 2.9, 0.7, 0.3, 0.1, 0.2, 0.3, 0.4, 0.7, 0.8, 0.9, 2.4, 1.9, 1.5, 0.6, 0.4, 0.3, 0.2, 0.1, 0.0, 0.0, 0.2, 0.1, 0.1, 0.5, 1.2, 0.6, 2.1, 2.3, 1.3, 0.0, 0.7, 0.3, 0.2, 0.2, 0.3, 0.3, 0.6, 1.4, 2.1, 0.9, 0.3, 0.1, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.1, 0.3, 0.6, 1.2, 1.9],
-        [2.2, 2.1, 1.5, 0.5, 2.4, 1.9, 1.3, 0.7, 0.3, 0.1, 0.0, 0.1, 0.3, 0.5, 0.6, 0.8, 1.0, 0.5, 0.3, 0.1, 2.6, 2.3, 0.9, 0.7, 0.7, 0.5, 0.4, 0.1, 0.8, 0.6, 0.9, 0.7, 1.1, 0.6, 0.2, 0.1, 2.2, 1.8, 1.4, 0.9, 0.3, 0.1, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2.2, 1.8, 1.4, 0.9, 0.3],
-        [0.8, 0.9, 1.7, 2.5, 1.9, 1.3, 0.8, 0.6, 0.5, 0.2, 0.1, 0.0, 0.3, 1.0, 2.2, 1.5, 1.0, 0.6, 0.4, 0.2, 2.0, 1.1, 0.6, 0.2, 0.3, 0.5, 0.5, 0.2, 0.1, 0.9, 2.4, 1.4, 0.8, 0.8, 0.3, 0.3, 1.9, 1.3, 0.8, 0.6, 0.5, 0.2, 0.1, 0.0, 0.3, 1.0, 2.2, 1.5, 1.0, 0.6, 0.4, 0.2, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.9, 0.8, 0.7, 0.6, 0.3],
-        [2.3, 0.9, 0.7, 0.1, 0.3, 0.4, 0.6, 0.9, 1.1, 2.3, 1.2, 0.9, 0.5, 0.3, 0.2, 0.1, 0.0, 0.0, 0.0, 0.0, 0.4, 0.3, 1.0, 1.1, 1.4, 2.2, 1.4, 0.6, 0.1, 0.8, 0.0, 0.7, 0.4, 0.6, 0.1, 0.3, 0.3, 0.4, 0.6, 0.9, 1.1, 2.3, 1.2, 0.9, 0.5, 0.3, 0.2, 0.1, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5, 0.6, 1.2, 1.9, 2.3]
-    ]).split([4,16,16,24,5], dim=1)
-
-    labels = torch.tensor([
-        [ 1,  0,  3,  2,  0],
-        [ 0,  3,  2,  5,  2],
-        [ 2,  8,  0, 19,  3],
-        [ 2,  5,  4,  0,  4],
-        [ 3,  7,  6,  4,  4],
-        [ 2,  5,  5,  5,  3],
-        [ 2, 14,  8, 21,  4],
-        [ 1,  0,  0,  1,  0],
-        [ 0, 11,  9, 14,  2],
-        [ 3,  5,  4,  5,  3]
-    ])
-
-    batch_size = labels.size(0)
-    assert labels.shape == (batch_size, 5), labels.shape
-    assert labels.dtype == torch.long, labels.dtype
-
-    confidences = head_confidence(logits)
-    print(confidences)
     
+    n = 20
+    ri = torch.randint(0, 4, (n,))
+    cqi = torch.randint(0, 16, (n,))
+    print(_rate(ri, cqi))
 
-    # l1_brier = head_l1_brier(logits, labels)
-    # print(l1_brier)
-
-    # predictions = csi_predictions(logits)
-    # predictions = torch.cat([predictions, combine_pmi(predictions)[:,-1].unsqueeze(1)], dim=1)
-    # labels = torch.cat([labels, combine_pmi(labels)[:,-1].unsqueeze(1)], dim=1)
-    # assert predictions.shape == labels.shape == (batch_size, 6), predictions.shape
-
-    # accs = head_accuracy(predictions, labels)
-    # print(accs)
-
-    # maes = head_mae(predictions, labels)
-    # print(maes)
-
-
-
-
-
-    # Epoch 1
-    0.6938,0.3603,0.6156,0.2636,0.7183,0.2223   # accuracy
-    0.6807,0.3136,0.5542,0.1745,0.6974          # confidence
-    0.1562,0.2315,0.2306,0.2501,0.1984,0.1659   # MAE
-
-    # Epoch 135
-    0.9780,0.7940,0.8865,0.7358,0.9380,0.7128   # accuracy
-    0.9781,0.8015,0.8856,0.7700,0.9426          # confidence
-    0.0074,0.019,0.0161,0.0899,0.0267,0.0485    # MAE
-
-    # They’re close because your model is well calibrated 
-    # — meaning its predicted probabilities (confidence) 
-    #   correspond closely to actual correctness (accuracy).
-
-    # If your model predicts a class with 0.80 average softmax 
-    # confidence, and that class is correct about 80 % of the 
-    # time, it’s calibrated.
-
-
-
+    n = 20
+    ri = torch.randint(0, 4, (n,))
+    cqi1 = torch.randint(0, 16, (n,))
+    cqi2 = torch.randint(0, 16, (n,))
+    print(rate_total(ri, cqi1, cqi2))
 
 if __name__=="__main__":
     main()

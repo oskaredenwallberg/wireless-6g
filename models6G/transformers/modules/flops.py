@@ -144,6 +144,18 @@ def main():
     print("Model (4bl) FLOPs:", te_flops(L, D, H, 4))
     print("Model (5bl) FLOPs:", te_flops(L, D, H, 5))
     print("Model (6bl) FLOPs:", te_flops(L, D, H, 6))
+    
+    # tflops = 1e12  # could model can perform 1 TFLOPs/s
+    # NVIDIA H100 GPU delivers up to 60 TFLOPS (tera FLOPS) of 
+    #  single-precision performance, resulting in estimation computation 
+    #  time (i.e., the inference time of the CSI for each BS).
+    tflops = 60e12
+    print("Time Complexity (1bl)", te_flops(L, D, H, 1)/tflops * 1e6)
+    print("Time Complexity (2bl)", te_flops(L, D, H, 2)/tflops * 1e6)
+    print("Time Complexity (3bl)", te_flops(L, D, H, 3)/tflops * 1e6)
+    print("Time Complexity (4bl)", te_flops(L, D, H, 4)/tflops * 1e6)
+    print("Time Complexity (5bl)", te_flops(L, D, H, 5)/tflops * 1e6)
+    print("Time Complexity (6bl)", te_flops(L, D, H, 6)/tflops * 1e6)
 
 
 if __name__=="__main__":
