@@ -1,7 +1,6 @@
 
 B = 1  # not used for FLOP counts
 L = 100  # num tokens
-D = 384  # embedding dimension
 H = 4  # num attn heads
 field_dims = [4,16,16,24,5]
 
@@ -138,6 +137,8 @@ def main():
     # print("Enc FFN", block_ffn_flops(L, D, k))
     # print("FiLM", film_flops(L, D))
     # print("Encoder Block", block_flops(L, D, H))
+    
+    D = 384  # embedding dimension
     print("Model (1bl) FLOPs:", te_flops(L, D, H, 1))
     print("Model (2bl) FLOPs:", te_flops(L, D, H, 2))
     print("Model (3bl) FLOPs:", te_flops(L, D, H, 3))
@@ -157,6 +158,10 @@ def main():
     print("Time Complexity (5bl)", te_flops(L, D, H, 5)/tflops * 1e6)
     print("Time Complexity (6bl)", te_flops(L, D, H, 6)/tflops * 1e6)
 
+    D = 128  # reduced embedding dim for faster rate computation
+    print("Reduced Model (Power Allocation Project):")
+    print("Model (1bl) FLOPs:", te_flops(L, D, H, 1))
+    print("Time Complexity (1bl)", te_flops(L, D, H, 1)/tflops * 1e6)
 
 if __name__=="__main__":
     main()

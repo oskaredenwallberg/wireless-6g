@@ -190,6 +190,40 @@ def to_dataloaders(
     return dataloader_trn, dataloader_val, dataloader_tst, trn_index, val_index, tst_index
 
 
+# This methods uses the fundamental in data to form the
+# preprocessed form of the in data to the TECSI100 model.
+def preprocess(
+        csi : torch.Tensor,
+        pl : torch.Tensor,
+        rb : torch.Tensor,
+        geo : torch.Tensor,
+        device : torch.device
+    ) -> torch.Tensor:
+    # transform i11 to sin and cos of azimuth
+    i11_i = 3
+    def i11_to_azi(csi: torch.Tensor) -> torch.Tensor:
+        i11 = csi[:, i11_i:i11_i+1]
+        theta = 2*torch.pi * i11 / 24
+        return torch.cat([theta.cos(), theta.sin()], dim=-1)
+    azi_i11 = i11_to_azi(csi)
+
+    bs, ue = geo.split([3,3], dim=1)
+    dxyz = ue - bs
+    dx, dy, _ = dxyz.split([1,1,1], dim=1)
+    r = dxyz.norm(dim=-1, keepdim=True)
+    theta = torch.atan2(dy, dx)
+
+    uxyz = dxyz.div(r + 1e-8)
+    lr = r.log1p()
+    lr = (lr - lr.mean()) / (lr.std() + 1e-8)  # standardized
+    azi = torch.cat([theta.cos(), theta.sin()], dim=-1)
+
+    data = torch.cat([
+        csi,
+        pl, rb, azi_i11, dx, dy, uxyz, lr, azi  # conditions
+    ], dim=1)
+    return data.reshape(5, 100, data.size(-1)).to(torch.float32).to(device)
+
 
 # ============================ Post Training =============================== #
 

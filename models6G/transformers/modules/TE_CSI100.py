@@ -139,9 +139,27 @@ class TransformerEncoderCSI100(nn.Module):
         return [head(memory) for head in self.field_heads]  # [B, D/4] -> [B, C_i]
 
 
+def get_model(device: torch.device) -> TransformerEncoderCSI100:
+    # parameters used for all stored state dicts in results/
+    embed_dim = 384
+    w_i11 = True
+    field_dims = [4,16,16,24,5] # if w_i11 else [4,16,16,5]
+    n_attn_heads = 4
+    n_blocks = 1
+    dropout = 0.25
+    n_components = 12
 
+    te_csi100 = TransformerEncoderCSI100(
+        embed_dim=embed_dim,
+        w_i11=w_i11,
+        n_components=n_components,
+        field_dims=field_dims,
+        n_attn_heads=n_attn_heads,
+        n_blocks=n_blocks,
+        dropout=dropout,
+    ).to(device)
 
-
+    return te_csi100
 
 
 

@@ -8,7 +8,7 @@ from datetime import datetime
 import math
 import os
 
-from .metrics import head_accuracy, head_mae, head_confidence, combine_pmi, csi_predictions
+from .metrics import head_accuracy, head_mae, combine_pmi, csi_predictions
 from .data import azi_to_i11
 
 class EarlyStopper:
@@ -312,7 +312,7 @@ def train(
     accs_tst = [round(a, ndigits=5) for a in accs_tst]
     maes_tst = [round(m, ndigits=5) for m in maes_tst]
 
-    writer.write_row("val", vals=[e+1, *loss_tst, *accs_tst, *maes_tst, "N/A", datetime.now()])
+    writer.write_row("tst", vals=[e+1, *loss_tst, *accs_tst, *maes_tst, "N/A", datetime.now()])
     
 
     

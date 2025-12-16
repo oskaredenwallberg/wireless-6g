@@ -3,14 +3,14 @@ import torch.nn as nn
 import torch.nn.functional as F
 import math
 import pandas as pd
+from .TE_CSI100 import TransformerEncoderCSI100
 
 
 def users_matrix(n_users: int) -> torch.Tensor:
     idx = torch.arange(n_users).unsqueeze(0).expand((5, n_users))
     # rb is just current column of user
     # bs is just row
-    torch.tensor(pd.read_csv("../../../data/by_bs/geo_bs.csv").to_numpy())
-    return 
+    return None
 
 def power_matrix(n_users: int, tot_p: int) -> torch.Tensor:
     b = tot_p // n_users
@@ -27,18 +27,36 @@ def state_matrices(n_users: int = 100, tot_p: int = 400) -> torch.Tensor:
     return U, P
 
 
+def predict_ri_cqi1_cqi2(
+        model: TransformerEncoderCSI100,
+        statedicts : list,
+        data: torch.Tensor
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    bs_csi = []
+    for i, statedict in enumerate(statedicts):
+        model.load_state_dict(statedict)
+        csi, cond = data[i].unsqueeze(0).split([5, 12], dim=-1)
+        logits = model(csi, cond)
+        bs_csi.append(torch.cat([l.argmax(dim=-1) for l in logits], dim=0).T)
+    csi_prd = torch.stack(bs_csi, dim=0)  # 5BS x 100RB x 5CSI-Fields
+
+    ri, cqi1, cqi2 = csi_prd[:,:,:3].unbind(dim=-1)
+    return ri, cqi1, cqi2
+
+
+
 def main():
-    for n in [10, 20, 30]:#50, 51, 75, 84, 93, 100]:
-        users, power = state_matrices(n_users=n)
-        print(power, power.shape, power.sum(dim=1))
-        print(users, users.shape)
-        print()
+    # for n in [10, 20, 30]:#50, 51, 75, 84, 93, 100]:
+    #     users, power = state_matrices(n_users=n)
+    #     print(power, power.shape, power.sum(dim=1))
+    #     print(users, users.shape)
+    #     print()
+    pass
+
 
 
 if __name__=="__main__":
     main()
-
-
 
 
 
