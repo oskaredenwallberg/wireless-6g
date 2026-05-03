@@ -3,7 +3,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 import math
 import pandas as pd
-from .TE_CSI100 import TransformerEncoderCSI100
+from ...csi_prediction.transformers.modules.model import TransformerEncoderCSI100
 
 
 def users_matrix(n_users: int) -> torch.Tensor:
