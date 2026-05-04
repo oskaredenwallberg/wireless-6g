@@ -3,6 +3,7 @@ matplotlib
 seaborn
 pandas
 numpy
+tqdm
 
 torch
 
