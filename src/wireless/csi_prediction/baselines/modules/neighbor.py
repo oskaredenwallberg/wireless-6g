@@ -14,7 +14,7 @@ def partition_pl_rb(
     offsets = torch.cat([torch.tensor([0]), counts.cumsum(dim=0)])
     return memory, offsets, gid, order
 
-class NearestNeighbor:
+class NearestNeighborCSI:
     def __init__(
             self,
             ):
@@ -51,7 +51,9 @@ class NearestNeighbor:
             prd[order[tst_offset[g]:tst_offset[g+1]]] = mem_trn[argmin][:, self.i_tgt]
         
         return prd
-    
+
+# TODO try incorporating CSI in matching features (correctly scaled)
+
 # train = store training data as memory
 # predict = filter samples based on pl and rb, then match on (x,y)
 

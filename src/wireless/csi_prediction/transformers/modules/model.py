@@ -32,6 +32,13 @@ class EncoderBlock(nn.Module):
             nn.Linear(ffn_dim, embed_dim),
             nn.Dropout(0.5*dropout),
         )
+        # self.ffn_temp = nn.Sequential(  # HACK
+        #     nn.Linear(embed_dim, ffn_dim),
+        #     nn.GELU(),
+        #     nn.Dropout(dropout),
+        #     nn.Linear(ffn_dim, embed_dim),
+        #     nn.Dropout(0.5*dropout),
+        # )
 
     def forward(self, x: torch.Tensor, cond: torch.Tensor, mask: torch.Tensor = None) -> torch.Tensor:
         x_ = x  # keep orig input for residual connection
@@ -39,6 +46,7 @@ class EncoderBlock(nn.Module):
         gamma, Beta = torch.chunk(self.film1(cond), 2, dim=2)
         x = (1+gamma) * x + Beta  # +1 allows for unmodulated conditioning, identity mapping
         x = x_ + self.mhsa(x, mask)
+        # x = x_ + self.ffn_temp(x)  # HACK
 
         x_ = x  # keep orig input for residual connection
         x = self.norm2(x)
@@ -67,14 +75,6 @@ class TransformerEncoderCSI100(nn.Module):
         self.input_proj = nn.Linear(2 * embed_dim, embed_dim)
         self.input_norm = nn.LayerNorm(embed_dim)
         nn.init.xavier_uniform_(self.input_proj.weight)
-
-        # # skip connection end-to-end
-        # self.skip_proj = nn.Linear(embed_dim, embed_dim, bias=False)
-        # self.gate_proj = nn.Linear(2*embed_dim, 1)
-        # self.skip_dropout = nn.Dropout(0.5*dropout)
-        # self.skip_norm = nn.LayerNorm(embed_dim)
-        # nn.init.zeros_(self.skip_proj.weight)
-        # nn.init.constant_(self.gate_proj.bias, -4.0)  # -4.0 is hyper param!!
 
         # encoder stack
         self.encoder_stack = nn.ModuleList(
@@ -126,11 +126,6 @@ class TransformerEncoderCSI100(nn.Module):
         for encoder_block in self.encoder_stack:
             x = encoder_block(x, c_emb, None)  # mask = None
         memory = x
-
-        # # skip connection
-        # skip = self.skip_proj(x_emb)
-        # gate = self.gate_proj(torch.cat([memory, c_emb], dim=2))
-        # memory = memory + self.skip_dropout(torch.sigmoid(gate) * skip)
 
         # shared MLP stem
         memory = self.ffn(memory)  # [B, D] -> [B, D/4]

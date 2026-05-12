@@ -2,6 +2,8 @@ import torch
 
 #########################  POWER ALLOCATION  ##########################
 
+# Assume RI is correct
+# maximum PHY-layer transmission rate - Report in paper on CSI
 RATE_LOOKUP = torch.tensor([
     0, 20.064, 30.888, 49.632, 79.464, 115.632, 
     155.232, 194.832, 252.912, 317.856, 360.360, 
