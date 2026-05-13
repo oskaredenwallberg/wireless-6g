@@ -134,7 +134,7 @@ class TransformerEncoderCSI100(nn.Module):
         return [head(memory) for head in self.field_heads]  # [B, D/4] -> [B, C_i]
 
 
-def get_model(device: torch.device) -> TransformerEncoderCSI100:
+def new_model(device: torch.device) -> TransformerEncoderCSI100:
     # parameters used for all stored state dicts in results/
     embed_dim = 384
     w_i11 = True
@@ -156,6 +156,15 @@ def get_model(device: torch.device) -> TransformerEncoderCSI100:
 
     return te_csi100
 
+
+def load_model(path: str, device: torch.device) -> TransformerEncoderCSI100:
+    model = new_model(device)
+    state_dict = torch.load(path, map_location=device)
+
+    model.load_state_dict(state_dict)
+    model.eval()
+    
+    return model
 
 
 

@@ -11,26 +11,26 @@ RATE_LOOKUP = torch.tensor([
 ], dtype=torch.float32).mul(10 * 100)
 
 def _rate(ri: torch.Tensor, cqi: torch.Tensor) -> torch.Tensor:
-    assert ((1 <= ri).all() & (ri <= 4).all()), (ri.min(), ri.max())
-    assert ((0 <= cqi).all() & (cqi <= 15).all()), (cqi.min(), cqi.max())
+    assert (1 <=  ri.min()) & ( ri.max() <=  4), ( ri.min(),  ri.max())
+    assert (0 <= cqi.min()) & (cqi.max() <= 15), (cqi.min(), cqi.max())
     assert ri.shape == cqi.shape, (ri.shape, cqi.shape)
-    RATE_LOOKUP.to(ri.device)
-    return ri * RATE_LOOKUP[cqi]
+    lookup = RATE_LOOKUP.to(ri.device)
+    return ri * lookup[cqi]
 
 def rate_total(ri: torch.Tensor, cqi1: torch.Tensor, cqi2: torch.Tensor) -> torch.Tensor:
     ri_ = ri+1  # shift to 1..4 from 0..3
-    assert ((1 <= ri_).all() & (ri_ <= 4).all()), (ri_.min(), ri_.max())
-    assert ((0 <= cqi1).all() & (cqi1 <= 15).all()), (cqi1.min(), cqi1.max())
-    assert ((0 <= cqi2).all() & (cqi2 <= 15).all()), (cqi2.min(), cqi2.max())
+    assert (1 <=  ri_.min()) and ( ri_.max() <=  4), ( ri_.min(),  ri_.max())
+    assert (0 <= cqi1.min()) and (cqi1.max() <= 15), (cqi1.min(), cqi1.max())
+    assert (0 <= cqi2.min()) and (cqi2.max() <= 15), (cqi2.min(), cqi2.max())
     assert ri_.shape == cqi1.shape == cqi2.shape, (ri_.shape, cqi1.shape, cqi2.shape)
     ones = torch.ones_like(ri_)
     cw1 = _rate(ones, cqi1)
     cw2 = _rate(ones, cqi2)
 
     total_rate = torch.zeros_like(ri_, device=ri_.device, dtype=torch.float)
-    total_rate[ri_==1] = cw1[ri_==1]
-    total_rate[ri_==2] = cw1[ri_==2] + cw2[ri_==2]
-    total_rate[ri_==3] = cw1[ri_==3] + 2*cw2[ri_==3]
+    total_rate[ri_==1] =   cw1[ri_==1]
+    total_rate[ri_==2] =   cw1[ri_==2] +   cw2[ri_==2]
+    total_rate[ri_==3] =   cw1[ri_==3] + 2*cw2[ri_==3]
     total_rate[ri_==4] = 2*cw1[ri_==4] + 2*cw2[ri_==4]
     
     return total_rate
