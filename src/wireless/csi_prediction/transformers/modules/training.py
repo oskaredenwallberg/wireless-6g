@@ -56,6 +56,15 @@ def ce_loss(
     
     return losses
 
+# Implement Earth-Mover's Distance (EMD) - CDF loss
+# Implement 
+
+# Losses
+# CE
+# CE + label smoothing
+# Expected-value MAE/MSE
+# CFD/EMD
+# PCE
 
 class ProximityCrossEntropyLoss(nn.Module):
     def __init__(
@@ -282,8 +291,8 @@ def train(
         loss_val, accs_val, maes_val = evaluate(model, dataloader_val, loss_fn, device)
         time_val = time.time() - start
 
-        if e > warmup_epochs:
-            scheduler.step()
+        # if e > warmup_epochs:  # NOTE Cos LR abalation
+        #     scheduler.step()
 
         loss_trn = [round(l, ndigits=5) for l in loss_trn]
         accs_trn = [round(a, ndigits=5) for a in accs_trn]
