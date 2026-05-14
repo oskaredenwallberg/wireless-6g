@@ -3,10 +3,6 @@ import torch.nn.functional as F
 import torch.nn as nn
 import math
 
-
-# Implement Earth-Mover's Distance (EMD) - CDF loss
-# Implement 
-
 # Losses:
 # - CE + label smoothing    Cross Entropy Loss
 # - EO  (MAE)               Expected Ordinal Loss
@@ -151,6 +147,9 @@ class ProximityCrossEntropyLoss(nn.Module):
         
 
 
+
+
+
 # def azi_loss(azi_prd: torch.Tensor, azi_tgt: torch.Tensor) -> torch.Tensor:
 #     assert azi_prd.ndim == azi_tgt.ndim == 2, (azi_prd.ndim, azi_tgt.ndim)
 #     assert azi_prd.size(1) == azi_tgt.size(1) == 2, (azi_prd.shape, azi_tgt.shape)
@@ -161,24 +160,4 @@ class ProximityCrossEntropyLoss(nn.Module):
 
 #     delta_cos = (azi_prd * azi_tgt).sum(dim=1)
 #     return 0.5 * (1.0 - delta_cos.mean())
-
-
-
-# def ce_loss(
-#         logits: list[torch.Tensor], 
-#         labels: torch.Tensor, 
-#         label_smoothing: float
-#     ) -> torch.Tensor:
-#     assert labels.dtype == torch.long, labels.dtype
-#     assert labels.ndim == 2, labels.ndim
-#     assert labels.size(1) == len(logits), (labels.shape, len(logits))
-
-#     losses = []
-#     for k in range(labels.size(1)):
-#         logits_k = logits[k]
-#         labels_k = labels[:,k]
-#         loss_k = nn.functional.cross_entropy(logits_k, labels_k, label_smoothing=label_smoothing) # / math.log(logits_k.size(-1))
-#         losses.append(loss_k / len(logits_k[0]))
-    
-#     return losses
 
