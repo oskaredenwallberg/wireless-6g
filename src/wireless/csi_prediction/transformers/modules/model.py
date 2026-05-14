@@ -24,7 +24,7 @@ class EncoderBlock(nn.Module):
         nn.init.zeros_(self.film2.weight); nn.init.zeros_(self.film2.bias)
 
         # core layers
-        self.mhsa = MultiHeadSelfAttention(embed_dim, num_heads, dropout)
+        # self.mhsa = MultiHeadSelfAttention(embed_dim, num_heads, dropout)
         self.ffn = nn.Sequential(
             nn.Linear(embed_dim, ffn_dim),
             nn.GELU(),
@@ -32,21 +32,24 @@ class EncoderBlock(nn.Module):
             nn.Linear(ffn_dim, embed_dim),
             nn.Dropout(0.5*dropout),
         )
-        # self.ffn_temp = nn.Sequential(  # HACK
-        #     nn.Linear(embed_dim, ffn_dim),
-        #     nn.GELU(),
-        #     nn.Dropout(dropout),
-        #     nn.Linear(ffn_dim, embed_dim),
-        #     nn.Dropout(0.5*dropout),
-        # )
+        self.ffn_temp = nn.Sequential(  # HACK
+            nn.Linear(embed_dim, ffn_dim),
+            nn.GELU(),
+            nn.Dropout(dropout),
+            nn.Linear(ffn_dim, embed_dim),
+            nn.Dropout(0.5*dropout),
+        )
 
     def forward(self, x: torch.Tensor, cond: torch.Tensor, mask: torch.Tensor = None) -> torch.Tensor:
+        # NOTE MHSA ablation
         x_ = x  # keep orig input for residual connection
         x = self.norm1(x)  # pre-norm
         gamma, Beta = torch.chunk(self.film1(cond), 2, dim=2)
         x = (1+gamma) * x + Beta  # +1 allows for unmodulated conditioning, identity mapping
-        x = x_ + self.mhsa(x, mask)
-        # x = x_ + self.ffn_temp(x)  # HACK
+        # x = x_ + self.mhsa(x, mask)  # HACK
+
+        # NOTE FiLM FNN version, line replaces self.mhsa
+        x = x_ + self.ffn_temp(x)  
 
         x_ = x  # keep orig input for residual connection
         x = self.norm2(x)

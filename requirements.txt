@@ -2,9 +2,9 @@ scipy
 matplotlib
 seaborn
 pandas
-# numpy
-# tqdm
 
+tqdm
+# numpy
 # torch
 
 ipykernel
