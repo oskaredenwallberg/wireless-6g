@@ -1,5 +1,5 @@
 import torch
-import torch.functional as F
+import torch.nn.functional as F
 import torch.nn as nn
 import math
 
@@ -7,37 +7,41 @@ import math
 # Implement Earth-Mover's Distance (EMD) - CDF loss
 # Implement 
 
-# Losses
-# CE
-# CE + label smoothing
-# Expected-value MAE/MSE
-# CFD/EMD
-# PCE
+# Losses:
+# - CE + label smoothing
+# - Expected Ordinal (MAE)
+# - CFD/EMD
+# - PCE
 
 
-class CrossEntropyLoss(nn.Module):
-    def __init__(
-            self,
-            label_smoothing: float,
-            ):
+class ExpectedOrdinalLoss(nn.Module):
+    def __init__(self):
         super().__init__()
-        assert 0 <= label_smoothing <= 1.0, label_smoothing
-        self.label_smoothing = label_smoothing
-
+    
     def forward(self, logits: list[torch.Tensor], labels: torch.Tensor) -> torch.Tensor:
+        # logits : list[K] of [B*T, C]
+        # labels :            [B*T, K]
+        K = labels.size(1)
         assert labels.dtype == torch.long, labels.dtype
         assert labels.ndim == 2, labels.ndim
-        assert labels.size(1) == len(logits), (labels.shape, len(logits))
+        assert len(logits) == K, (labels.shape, len(logits))
 
         losses = []
-        for k in range(labels.size(1)):
+        for k in range(K):
             logits_k = logits[k]
-            labels_k = labels[:,k]
-            loss_k = nn.functional.cross_entropy(logits_k, labels_k, label_smoothing=self.label_smoothing) # / math.log(logits_k.size(-1))
-            losses.append(loss_k / len(logits_k[0]))
+            probs_k  = logits_k.softmax(dim=1)
+            C      = logits_k.size(1)
+            dtype  = logits_k.dtype
+            device = logits_k.device
+            
+            labels_k   = labels[:, k].to(dtype=dtype)  # [B*T,]
+            ordinals_k = torch.arange(C, dtype=dtype, device=device)
+
+            expected_ord_k = (ordinals_k * probs_k).sum(dim=1)  # [B*T,]
+            loss_k = (expected_ord_k - labels_k).abs().mean() / (C-1)
+            losses.append(loss_k)
         
         return losses
-
 
 
 class ProximityCrossEntropyLoss(nn.Module):
@@ -80,6 +84,8 @@ class ProximityCrossEntropyLoss(nn.Module):
         return prox_matrix / prox_matrix.sum(dim=1, keepdim=True)
     
     def forward(self, logits: list[torch.Tensor], labels: torch.Tensor) -> torch.Tensor:
+        # logits : list[K] of [B*T, C]
+        # labels :            [B*T, K]
         assert len(logits) == labels.size(-1) == self.n_fields, (len(labels), logits.shape)
 
         losses = []
@@ -92,6 +98,31 @@ class ProximityCrossEntropyLoss(nn.Module):
         return losses
         
 
+class CrossEntropyLoss(nn.Module):
+    def __init__(
+            self,
+            label_smoothing: float,
+            ):
+        super().__init__()
+        assert 0 <= label_smoothing <= 1.0, label_smoothing
+        self.label_smoothing = label_smoothing
+
+    def forward(self, logits: list[torch.Tensor], labels: torch.Tensor) -> torch.Tensor:
+        # logits : list[K] of [B*T, C]
+        # labels :            [B*T, K]
+        K = labels.size(1)
+        assert labels.dtype == torch.long, labels.dtype
+        assert labels.ndim == 2, labels.ndim
+        assert len(logits) == K, (labels.shape, len(logits))
+
+        losses = []
+        for k in range(K):
+            logits_k = logits[k]
+            labels_k = labels[:,k]
+            loss_k = nn.functional.cross_entropy(logits_k, labels_k, label_smoothing=self.label_smoothing) # / math.log(logits_k.size(-1))
+            losses.append(loss_k / len(logits_k[0]))
+        
+        return losses
 
 
 # def azi_loss(azi_prd: torch.Tensor, azi_tgt: torch.Tensor) -> torch.Tensor:

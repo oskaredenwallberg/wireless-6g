@@ -6,8 +6,8 @@ import os
 
 from wireless.csi_prediction.transformers.modules.model import TransformerEncoderCSI100
 from wireless.csi_prediction.transformers.modules.data import randperm_rb_group, to_dataloaders
-from wireless.csi_prediction.transformers.modules.training import train, ProximityCrossEntropyLoss
-
+from wireless.csi_prediction.transformers.modules.training import train
+from wireless.csi_prediction.transformers.modules.losses import ProximityCrossEntropyLoss, ExpectedOrdinalLoss
 
 
 # cv_fold = 1  # 2, 3, 4, 5
@@ -51,7 +51,7 @@ path_results = "./results/TECSI100/"
 print("device", device)
 
 
-# Experiment: Cos LR Abalation NOTE (add back schdeduler.step() in training)
+# Experiment: Ordinal Loss (E[Ordinal] and CDF losses)
 bs_number = 1
 for cv_fold in [1,2,3,4,5]:
     seed = random_seeds[cv_fold-1]
@@ -70,8 +70,8 @@ for cv_fold in [1,2,3,4,5]:
 
     optimizer = torch.optim.AdamW(te_csi100.parameters(), lr=learning_rate, weight_decay=weight_decay)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingWarmRestarts(optimizer=optimizer, T_0=T_0, T_mult=T_mult, eta_min=eta_min)
-    prox_ce = ProximityCrossEntropyLoss(k=field_dims, tau=tau, wrap=wrap, device=device)
-
+    # pce = ProximityCrossEntropyLoss(k=field_dims, tau=tau, wrap=wrap, device=device)
+    eol = ExpectedOrdinalLoss()  # NOTE ordinal loss comparison
 
     # Loading & Formatting - Data
     data_bs: torch.Tensor = torch.load(path_data+f"data_bs{bs_number}").to(device)
@@ -91,12 +91,13 @@ for cv_fold in [1,2,3,4,5]:
     # Training 
     train(
         model=te_csi100,
-        dataloader_trn=dl_trn,
-        dataloader_val=dl_val,
-        dataloader_tst=dl_tst,
+        dl_trn=dl_trn,
+        dl_val=dl_val,
+        dl_tst=dl_tst,
         optimizer=optimizer,
         scheduler=scheduler,
-        loss_fn=prox_ce,
+        # loss_fn=pce,
+        loss_fn=eol,
         device=device,
         epochs=epochs,
         warmup_epochs=warmup_epochs,

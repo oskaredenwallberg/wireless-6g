@@ -113,9 +113,9 @@ def evaluate(
             conditions = conditions.to(device).float()
             logits = model(csi_src, conditions)
 
-            # flatten
-            logits = [flatten_tokens(l) for l in logits]
-            csi_tgt = flatten_tokens(csi_tgt)
+            # flatten (K = num fields, i.e. 5; C = field cardinality)
+            logits = [flatten_tokens(l) for l in logits]  # [K, B, 100, C] -> [K, B*100, C]
+            csi_tgt = flatten_tokens(csi_tgt)             #    [B, 100, K] ->    [B*100, K]
 
             # proximity based cross entropy loss
             losses: list[torch.Tensor] = loss_fn(logits, csi_tgt)
@@ -175,8 +175,8 @@ def train(
         loss_val, accs_val, maes_val = evaluate(model, dl_val, loss_fn, device)
         time_val = time.time() - start
 
-        # if e > warmup_epochs:  # NOTE Cos LR abalation
-        #     scheduler.step()
+        if e > warmup_epochs:
+            scheduler.step()
 
         # train logging
         loss_trn = [round(l, ndigits=5) for l in loss_trn]
