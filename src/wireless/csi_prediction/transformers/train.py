@@ -6,107 +6,102 @@ import os
 
 from wireless.csi_prediction.transformers.modules.model import TransformerEncoderCSI100
 from wireless.csi_prediction.transformers.modules.data import randperm_rb_group, to_dataloaders
-from wireless.csi_prediction.transformers.modules.training import train
-from wireless.csi_prediction.transformers.modules.losses import ProximityCrossEntropyLoss, ExpectedOrdinalLoss
+from wireless.csi_prediction.transformers.modules.training import train, EarlyStopper, ResultWriter
+from wireless.csi_prediction.transformers.modules.losses import ProximityCrossEntropyLoss, ExpectedOrdinalLoss, EarthMoversDistanceLoss
 
+random_seeds = [  2,  4,  8, 16, 32]
+UE = 11000
+PL = 10
+RB = 100
 
-# cv_fold = 1  # 2, 3, 4, 5
-random_seeds = [2,4,8,16,32]
-# seed = random_seeds[cv_fold-1]
-# torch.manual_seed(seed)  # NOTE requires full rerun to be deterministic
+# data params
+batch_size = 512
+n_conditions = 12
+col_split = [5, 5, n_conditions]   # src, tgt, cnd
+row_split = [90000, 10000, 10000]  # 110000 total
 
-# bs_number = 1  # knob to change which bs to train on XXX
-subset_size = None
-
+# model params
 embed_dim = 384
-n_tokens = 100
-w_i11 = True
-n_fields = 5 if w_i11 else 4
-field_dims = [4,16,16,24,5] if w_i11 else [4,16,16,5]
-tau = [0.4, 0.7, 0.7, 0.9, 0.4]
-wrap = [False, False, False, True, False]
+T = 100 # num tokens
+K = 5   # num fields
+field_dims = [4, 16, 16, 24, 5]
 n_attn_heads = 4
 n_blocks = 1
 dropout = 0.25
 
-n_components = 12
-
-batch_size = 512
+# training params
 epochs = 400
-warmup_epochs = 200
+warmup = 200  # num epochs before learning-rate scheduler becomes active
+patience = None
 weight_decay = 1e-2  # l2 norm causing weight decay - regularisation
 learning_rate = 1e-3
-T_0 = 10
-T_mult = 1
+t_0 = 10
+t_mult = 1
 eta_min = 1e-4  # learning rate min
-val_ratio = 1/11  # of total size (11 million)
-tst_ratio = 1/11  # of total size (11 million)
 
-device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-path_data = "./data/by_bs/"
-path_results = "./results/TECSI100/"
-
-# print("cv fold", cv_fold)
-# print("seed", seed)
-print("device", device)
+# PCE params
+tau  = [0.4,   0.7,   0.7,   0.9,  0.4  ]
+wrap = [False, False, False, True, False]
 
 
-# Experiment: Ordinal Loss (E[Ordinal] and CDF losses)
+
+# NOTE Experiment: Ordinal Loss (E[Ordinal] and CDF losses)
 bs_number = 1
+device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+path_data  = f"./data/by_bs/data_bs{bs_number}"
+path_results = f"./results/tecsi/bs{bs_number}"
+
 for cv_fold in [1,2,3,4,5]:
     seed = random_seeds[cv_fold-1]
-    torch.manual_seed(seed)  # NOTE requires full rerun to be deterministic
+    torch.manual_seed(seed)
+    print("device", device)
 
-    # Instantiation - Model and Components
-    te_csi100 = TransformerEncoderCSI100(
-        embed_dim=embed_dim,
-        w_i11=w_i11,
-        n_components=n_components,
-        field_dims=field_dims,
-        n_attn_heads=n_attn_heads,
-        n_blocks=n_blocks,
-        dropout=dropout,
+    # Instantiating model and components
+    model = TransformerEncoderCSI100(
+        embed_dim = embed_dim,
+        n_conditions = n_conditions,
+        field_dims = field_dims,
+        n_attn_heads = n_attn_heads,
+        n_blocks = n_blocks,
+        dropout = dropout,
     ).to(device)
 
-    optimizer = torch.optim.AdamW(te_csi100.parameters(), lr=learning_rate, weight_decay=weight_decay)
-    scheduler = torch.optim.lr_scheduler.CosineAnnealingWarmRestarts(optimizer=optimizer, T_0=T_0, T_mult=T_mult, eta_min=eta_min)
-    # pce = ProximityCrossEntropyLoss(k=field_dims, tau=tau, wrap=wrap, device=device)
-    eo = ExpectedOrdinalLoss()  # NOTE ordinal loss comparison
+    optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate, weight_decay=weight_decay)
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingWarmRestarts(optimizer=optimizer, T_0=t_0, T_mult=t_mult, eta_min=eta_min)
+    stopper   = EarlyStopper(patience=patience)
+    writer    = ResultWriter(path_results, bs_number, cv_fold)
+    
+    pce = ProximityCrossEntropyLoss(k=field_dims, tau=tau, wrap=wrap, device=device)
+    eo  = ExpectedOrdinalLoss()
+    emd = EarthMoversDistanceLoss()
 
-    # Loading & Formatting - Data
-    data_bs: torch.Tensor = torch.load(path_data+f"data_bs{bs_number}").to(device)
-    data_bs = randperm_rb_group(data_bs).reshape(10*11_000, 100, -1)
-    print(data_bs.shape)
-    component_split = [5, 5, 12]
-    assert sum(component_split) == data_bs.size(-1)
+    # Loading and formatting data
+    data_bs: torch.Tensor = torch.load(path_data).to(device)
+    data_bs = randperm_rb_group(data_bs).reshape(PL*UE, T, -1)
+    assert data_bs.shape == (sum(row_split), T, sum(col_split)), data_bs.shape
 
-    dl_trn, dl_val, dl_tst, trn_index, val_index, tst_index = to_dataloaders(
-        data=data_bs, component_splits=component_split, batch_size=batch_size, 
-        tst_ratio=tst_ratio, val_ratio=val_ratio, size=subset_size,
+    dl_trn, dl_val, dl_tst = to_dataloaders(
+        data = data_bs, 
+        row_split = row_split, 
+        col_split = col_split, 
+        batch_size = batch_size
     )
-    print(len(dl_trn), trn_index.shape, *trn_index[:3].tolist(), "...", *trn_index[-3:].tolist())
-    print(len(dl_val), val_index.shape, *val_index[:3].tolist(), "...", *val_index[-3:].tolist())
-    print(len(dl_tst), tst_index.shape, *tst_index[:3].tolist(), "...", *tst_index[-3:].tolist())
 
-    # Training 
+    # Training
     train(
-        model=te_csi100,
-        dl_trn=dl_trn,
-        dl_val=dl_val,
-        dl_tst=dl_tst,
-        optimizer=optimizer,
-        scheduler=scheduler,
-        # loss_fn=pce,
-        loss_fn=eo,
-        device=device,
-        epochs=epochs,
-        warmup_epochs=warmup_epochs,
-        patience=None,
-        path=path_results,
-        bs_number=bs_number,
-        cv_fold=cv_fold,
+        model = model,
+        optimizer = optimizer,
+        loss_fn = eo,
+        dl_trn = dl_trn,
+        dl_val = dl_val,
+        dl_tst = dl_tst,
+        epochs = epochs,
+        warmup = warmup,
+        scheduler = scheduler,
+        stopper = stopper,
+        writer = writer,
     )
 
-    print(path_results+f"BS{bs_number}/statedict{cv_fold}.pth")
-    torch.save(obj=te_csi100.state_dict(), f=path_results+f"BS{bs_number}/statedict{cv_fold}.pth")
+    print(path_results+f"/statedict{cv_fold}.pth")
+    torch.save(obj=model.state_dict(), f=path_results+f"/statedict{cv_fold}.pth")
 

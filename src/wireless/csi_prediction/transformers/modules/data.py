@@ -127,67 +127,35 @@ def reshape_n_tokens(t: torch.Tensor, n_tokens):
 
 def to_dataloaders(
         data : torch.Tensor,
-        component_splits : list[int],
+        row_split : list[int],
+        col_split : list[int],
         batch_size : int,
-        tst_ratio : float,
-        val_ratio : float,
-        size : int = None,
-    ) -> DataLoader:
+    ) -> list[DataLoader, DataLoader, DataLoader]:
     """
     Combine tensors to a dataset and wrap with a dataloader. 
-
     dataset : csi_src, csi_tgt, conditions
     conditions : pl, rb, bs, ue
-
-    Get a subset of the data using the size parameter. How many samples to include.
     """
-    n = data.size(0)
-    index = torch.arange(n)
-    assert data.size(0) == n, data.shape
-    assert size < n if size is not None else True
-    size = n if size is None else size  # adjust training size
-
-    # splits
-
-    stop_trn  = round((1-tst_ratio-val_ratio) * size)
-    start_val = round((1-tst_ratio-val_ratio) * n)
-    start_tst = round((1-tst_ratio) * n)
+    M = data.size( 0)
+    N = data.size(-1)
     
-    s_trn = slice(0, stop_trn)
-    s_val = slice(start_val, start_tst)
-    s_tst = slice(start_tst, n)
-    trn_index, val_index, tst_index = index[s_trn], index[s_val], index[s_tst]
+    index = torch.arange(M)
+    assert torch.sum(row_split) == M, (torch.sum(row_split), data.shape)
+    assert torch.sum(col_split) == N, (torch.sum(col_split), data.shape)
 
-    assert trn_index.size(0) == stop_trn,            trn_index.shape
-    assert val_index.size(0) == start_tst-start_val, val_index.shape
-    assert tst_index.size(0) == n-start_tst,         tst_index.shape
+    components = data.split(col_split, dim=-1)
+    ds = TensorDataset(*components)
+    itrn, ival, itst = index.split(row_split, dim=0)
+    ds_trn, ds_val, ds_tst = Subset(ds, itrn), Subset(ds, ival), Subset(ds, itst)
 
-    components = data.split(component_splits, dim=-1)
-    dataset = TensorDataset(*components)
-    dataset_trn, dataset_val, dataset_tst = Subset(dataset, trn_index), Subset(dataset, val_index), Subset(dataset, tst_index)
+    dl_trn = DataLoader(ds_trn, batch_size=batch_size, shuffle=False, drop_last=False)
+    dl_val = DataLoader(ds_val, batch_size=batch_size, shuffle=False, drop_last=False)
+    dl_tst = DataLoader(ds_tst, batch_size=batch_size, shuffle=False, drop_last=False)
+    assert len(dl_trn) == row_split[0], len(dl_trn)
+    assert len(dl_val) == row_split[1], len(dl_val)
+    assert len(dl_tst) == row_split[2], len(dl_tst)
 
-    dataloader_trn = DataLoader(
-        dataset=dataset_trn,
-        batch_size=batch_size,
-        shuffle=False,
-        drop_last=False,
-    )
-
-    dataloader_val = DataLoader(
-        dataset=dataset_val,
-        batch_size=batch_size,
-        shuffle=False,
-        drop_last=False,
-    )
-
-    dataloader_tst = DataLoader(
-        dataset=dataset_tst,
-        batch_size=batch_size,
-        shuffle=False,
-        drop_last=False
-    )
-
-    return dataloader_trn, dataloader_val, dataloader_tst, trn_index, val_index, tst_index
+    return dl_trn, dl_val, dl_tst
 
 
 # This methods uses the fundamental in data to form the

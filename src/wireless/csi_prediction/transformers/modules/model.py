@@ -63,16 +63,15 @@ class TransformerEncoderCSI100(nn.Module):
     def __init__(
             self,
             embed_dim : int,
-            w_i11 : bool,
-            n_components : int,
+            n_conditions : int,
             field_dims : list[int],
             n_attn_heads : int,
             n_blocks : int,
             dropout : float,
             ):
         super().__init__()
-        self.csi_encoder = CSIEncoder(embed_dim, w_i11)
-        self.condition_encoder = ConditionEncoder(embed_dim, n_components)
+        self.csi_encoder = CSIEncoder(embed_dim)
+        self.condition_encoder = ConditionEncoder(embed_dim, n_conditions)
 
         # input projection
         self.input_proj = nn.Linear(2 * embed_dim, embed_dim)
@@ -140,8 +139,7 @@ class TransformerEncoderCSI100(nn.Module):
 def new_model(device: torch.device) -> TransformerEncoderCSI100:
     # parameters used for all stored state dicts in results/
     embed_dim = 384
-    w_i11 = True
-    field_dims = [4,16,16,24,5] # if w_i11 else [4,16,16,5]
+    field_dims = [4,16,16,24,5]
     n_attn_heads = 4
     n_blocks = 1
     dropout = 0.25
@@ -149,7 +147,6 @@ def new_model(device: torch.device) -> TransformerEncoderCSI100:
 
     te_csi100 = TransformerEncoderCSI100(
         embed_dim=embed_dim,
-        w_i11=w_i11,
         n_components=n_components,
         field_dims=field_dims,
         n_attn_heads=n_attn_heads,
