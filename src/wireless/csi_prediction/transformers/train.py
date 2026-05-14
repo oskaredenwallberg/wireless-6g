@@ -71,7 +71,7 @@ for cv_fold in [1,2,3,4,5]:
     optimizer = torch.optim.AdamW(te_csi100.parameters(), lr=learning_rate, weight_decay=weight_decay)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingWarmRestarts(optimizer=optimizer, T_0=T_0, T_mult=T_mult, eta_min=eta_min)
     # pce = ProximityCrossEntropyLoss(k=field_dims, tau=tau, wrap=wrap, device=device)
-    eol = ExpectedOrdinalLoss()  # NOTE ordinal loss comparison
+    eo = ExpectedOrdinalLoss()  # NOTE ordinal loss comparison
 
     # Loading & Formatting - Data
     data_bs: torch.Tensor = torch.load(path_data+f"data_bs{bs_number}").to(device)
@@ -97,7 +97,7 @@ for cv_fold in [1,2,3,4,5]:
         optimizer=optimizer,
         scheduler=scheduler,
         # loss_fn=pce,
-        loss_fn=eol,
+        loss_fn=eo,
         device=device,
         epochs=epochs,
         warmup_epochs=warmup_epochs,
