@@ -2,10 +2,10 @@ scipy
 matplotlib
 seaborn
 pandas
-numpy
-tqdm
+# numpy
+# tqdm
 
-torch
+# torch
 
 ipykernel
 jupyter

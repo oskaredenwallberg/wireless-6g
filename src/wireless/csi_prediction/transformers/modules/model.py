@@ -159,7 +159,7 @@ def new_model(device: torch.device) -> TransformerEncoderCSI100:
 
 def load_model(path: str, device: torch.device) -> TransformerEncoderCSI100:
     model = new_model(device)
-    state_dict = torch.load(path, map_location=device)
+    state_dict = torch.load(path, map_location=device, weights_only=True)
 
     model.load_state_dict(state_dict)
     model.eval()
