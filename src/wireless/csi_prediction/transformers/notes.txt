@@ -1,0 +1,17 @@
+# Transformer Encoder Model
+# After 200 epochs of training - training and validation took 65m and 7s. (NOTE wo. Cosine Scheduler)
+# [ 99.28, 83.17, 91.47, 72.96, 96.63, 72.21,] acc
+# [ 00.24, 01.51, 00.97, 15.28, 01.26, 03.77,] mae
+
+# After 300 epochs of training - training and validation took 97m and 30s.
+# [ 99.59, 82.79, 91.86, 72.60, 96.84, 72.04,] acc
+# [ 00.14, 01.51, 00.88, 15.55, 01.08, 03.76,] mae
+
+# After 400 epochs of training (200 warmup epochs) - training and validation took 130m.
+# [ 99.712, 85.921, 93.586, 78.055, 98.093, 77.721,] acc
+# [ 00.096, 01.215, 00.648, 12.668, 00.670, 02.856,] mae
+
+# Diffusion Model
+# After 120 epochs of training - training and validation took 10h
+# [ 95.61, 70.81, 82.10, 60.80, 88.48, 60.25,] acc
+# [ 01.46, 03.02, 02.27, 11.30, 04.58, 06.97,] mae

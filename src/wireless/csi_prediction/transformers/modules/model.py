@@ -40,13 +40,13 @@ class EncoderBlock(nn.Module):
         #     nn.Dropout(0.5*dropout),
         # )
 
-    def forward(self, x: torch.Tensor, cond: torch.Tensor, mask: torch.Tensor = None) -> torch.Tensor:
+    def forward(self, x: torch.Tensor, cond: torch.Tensor) -> torch.Tensor:
         # NOTE MHSA ablation
         x_ = x  # keep orig input for residual connection
         x = self.norm1(x)  # pre-norm
         gamma, Beta = torch.chunk(self.film1(cond), 2, dim=2)
         x = (1+gamma) * x + Beta  # +1 allows for unmodulated conditioning, identity mapping
-        x = x_ + self.mhsa(x, mask)  # HACK
+        x = x_ + self.mhsa(x)  # HACK
 
         # NOTE FiLM FNN version, line replaces self.mhsa
         # x = x_ + self.ffn_temp(x)  
@@ -103,30 +103,22 @@ class TransformerEncoderCSI100(nn.Module):
             self,
             csi: torch.Tensor, 
             cond: torch.Tensor,
-        ) -> tuple[torch.Tensor, list[torch.Tensor]]:
-        # B, n_tokens, _,  = csi.shape  # [B, 100, 5]
-        # assert sum(csi_splits) == csi.size(-1), (csi_splits, csi.size(-1))
-        # assert sum(azi_splits) == azi.size(-1), (azi_splits, azi.size(-1))
-        # assert sum(cond_splits) == cond.size(-1), (cond_splits, cond.size(-1))
+        ) -> list[torch.Tensor]:
+        # Generally: B=512, T=RB=100, K=5 (num fields)
+        # B, T, K = csi.shape
 
         # input embeddings
-        x_emb = self.csi_encoder(csi)  # [B, 100, D]
-        c_emb = self.condition_encoder(cond)  # [B, 100, C]
+        x_emb = self.csi_encoder(csi)  # [B, T, D]
+        c_emb = self.condition_encoder(cond)  # [B, T, C]
 
         # mixing in conditions
-        x = torch.cat([x_emb, c_emb], dim=-1)  # [B, 100, 3*D]
-        x = self.input_proj(x)  # [B, 100, D]
+        x = torch.cat([x_emb, c_emb], dim=-1)  # [B, T, 3*D]
+        x = self.input_proj(x)  # [B, T, D]
         x = self.input_norm(x)
 
-        # padding mask (virtual padding)
-        # mask = torch.cat([
-        #     torch.zeros((B, 1, 1, n_tokens)), 
-        #     -torch.full((B, 1, 1, self.n_tokens-n_tokens), torch.inf)
-        #     ], dim=3)
-        
         # encoder stack
         for encoder_block in self.encoder_stack:
-            x = encoder_block(x, c_emb, None)  # mask = None
+            x = encoder_block(x, c_emb)
         memory = x
 
         # shared MLP stem
@@ -197,10 +189,6 @@ def main():
     # print(condition_emb.shape)
 
     # test csi encoder
-    csi_encoder = CSIEncoder(embed_dim)
-    csi_splits = [1,1,1,1,1]
-    csi_emb = csi_encoder.forward(csi_src, csi_splits)
-    print(csi_emb.shape)
 
 
 

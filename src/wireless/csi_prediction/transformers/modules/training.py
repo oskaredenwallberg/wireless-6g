@@ -1,12 +1,9 @@
 import torch
 import torch.nn as nn
-import torch.nn.functional as F
 from torch.utils.data import DataLoader
 import time
 from tqdm import tqdm
 from datetime import datetime
-import math
-import os
 
 from .metrics import head_accuracy, head_mae, combine_pmi, csi_predictions
 
@@ -51,7 +48,6 @@ class ResultWriter:
         assert len(vals) == len(self.header_cols), (len(vals), len(self.header_cols))
         with open(self.path+f"BS{self.bs_number}/{split}{self.cv_fold}.csv", "a", encoding="utf-8") as f:
             f.write(",".join(str(v) for v in vals) + "\n")
-
 
 
 def flatten_tokens(t: torch.Tensor) -> torch.Tensor:
@@ -219,10 +215,11 @@ def train(
             break
     
     loss_tst, accs_tst, maes_tst = evaluate(model, dl_tst, loss_fn)
+
+    # test logging
     loss_tst = [round(l, ndigits=5) for l in loss_tst]
     accs_tst = [round(a, ndigits=5) for a in accs_tst]
     maes_tst = [round(m, ndigits=5) for m in maes_tst]
-
     writer.write_row("tst", vals=[e+1, *loss_tst, *accs_tst, *maes_tst, "N/A", datetime.now()])
     
 

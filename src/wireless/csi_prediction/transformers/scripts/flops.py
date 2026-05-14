@@ -1,9 +1,5 @@
 
-B = 1  # not used for FLOP counts
-L = 100  # num tokens
-H = 4  # num attn heads
-field_dims = [4,16,16,24,5]
-
+from wireless.csi_prediction.config import T, H, field_dims
 
 def linear_flops(l, i, o):
     # for fully connected layer with I inputs and O outputs
@@ -128,40 +124,40 @@ def te_flops(l, d, h, n):  # n is for the number of encoder blocks
     return flops
 
 def main():
-    # print("linear D->D", linear_flops(L, D, D))
-    # print("linear D->2D", linear_flops(L, D, 2*D))
-    # print("linear D->3D", linear_flops(L, D, 3*D))
-    # print("matmul Hx: [L,D/H]*[D/H,L]", H*matmul_flops(L, D//H, L))
-    # print("matmul Hx: [L,L]*[L,D/H]", H*matmul_flops(L, L, D//H))
-    # print("MHSA", mhsa_flops(L, D, H))
-    # print("Enc FFN", block_ffn_flops(L, D, k))
-    # print("FiLM", film_flops(L, D))
-    # print("Encoder Block", block_flops(L, D, H))
+    # print("linear D->D", linear_flops(T, D, D))
+    # print("linear D->2D", linear_flops(T, D, 2*D))
+    # print("linear D->3D", linear_flops(T, D, 3*D))
+    # print("matmul Hx: [T,D/H]*[D/H,T]", H*matmul_flops(T, D//H, T))
+    # print("matmul Hx: [T,T]*[T,D/H]", H*matmul_flops(T, T, D//H))
+    # print("MHSA", mhsa_flops(T, D, H))
+    # print("Enc FFN", block_ffn_flops(T, D, k))
+    # print("FiLM", film_flops(T, D))
+    # print("Encoder Block", block_flops(T, D, H))
     
     D = 384  # embedding dimension
-    print("Model (1bl) FLOPs:", te_flops(L, D, H, 1))
-    print("Model (2bl) FLOPs:", te_flops(L, D, H, 2))
-    print("Model (3bl) FLOPs:", te_flops(L, D, H, 3))
-    print("Model (4bl) FLOPs:", te_flops(L, D, H, 4))
-    print("Model (5bl) FLOPs:", te_flops(L, D, H, 5))
-    print("Model (6bl) FLOPs:", te_flops(L, D, H, 6))
+    print("Model (1bl) FLOPs:", te_flops(T, D, H, 1))
+    print("Model (2bl) FLOPs:", te_flops(T, D, H, 2))
+    print("Model (3bl) FLOPs:", te_flops(T, D, H, 3))
+    print("Model (4bl) FLOPs:", te_flops(T, D, H, 4))
+    print("Model (5bl) FLOPs:", te_flops(T, D, H, 5))
+    print("Model (6bl) FLOPs:", te_flops(T, D, H, 6))
     
     # tflops = 1e12  # could model can perform 1 TFLOPs/s
     # NVIDIA H100 GPU delivers up to 60 TFLOPS (tera FLOPS) of 
     #  single-precision performance, resulting in estimation computation 
     #  time (i.e., the inference time of the CSI for each BS).
     tflops = 60e12
-    print("Time Complexity (1bl)", te_flops(L, D, H, 1)/tflops * 1e6)
-    print("Time Complexity (2bl)", te_flops(L, D, H, 2)/tflops * 1e6)
-    print("Time Complexity (3bl)", te_flops(L, D, H, 3)/tflops * 1e6)
-    print("Time Complexity (4bl)", te_flops(L, D, H, 4)/tflops * 1e6)
-    print("Time Complexity (5bl)", te_flops(L, D, H, 5)/tflops * 1e6)
-    print("Time Complexity (6bl)", te_flops(L, D, H, 6)/tflops * 1e6)
+    print("Time Complexity (1bl)", te_flops(T, D, H, 1)/tflops * 1e6)
+    print("Time Complexity (2bl)", te_flops(T, D, H, 2)/tflops * 1e6)
+    print("Time Complexity (3bl)", te_flops(T, D, H, 3)/tflops * 1e6)
+    print("Time Complexity (4bl)", te_flops(T, D, H, 4)/tflops * 1e6)
+    print("Time Complexity (5bl)", te_flops(T, D, H, 5)/tflops * 1e6)
+    print("Time Complexity (6bl)", te_flops(T, D, H, 6)/tflops * 1e6)
 
     # D = 128  # reduced embedding dim for faster rate computation
     # print("Reduced Model (Power Allocation Project):")
-    # print("Model (1bl) FLOPs:", te_flops(L, D, H, 1))
-    # print("Time Complexity (1bl)", te_flops(L, D, H, 1)/tflops * 1e6)
+    # print("Model (1bl) FLOPs:", te_flops(T, D, H, 1))
+    # print("Time Complexity (1bl)", te_flops(T, D, H, 1)/tflops * 1e6)
 
 if __name__=="__main__":
     main()
