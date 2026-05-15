@@ -59,7 +59,7 @@ def rate_stats(csi_tgt: torch.Tensor, csi_prd: torch.Tensor):
     rate_tgt = rate_total(csi_tgt)
 
     outage_mask = overestimate_mask(csi_prd, csi_tgt)
-    outage_mask[:] = False  # HACK remove me
+    outage_mask[:] = False  # HACK remove mask
     rate_prd[outage_mask] = 0.0
 
     err = rate_tgt - rate_prd
@@ -157,3 +157,7 @@ if __name__=="__main__":
 # STD          : 569.4592 Kbps      STD          : 104.5873 Kbps
 # RATE RATIO   : 69.9232%           RATE RATIO   : 101.1639%
 # OUTAGE RATE  : 25.1183%           OUTAGE RATE  : 0.0%
+
+
+
+
