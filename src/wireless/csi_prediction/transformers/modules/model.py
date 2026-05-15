@@ -135,11 +135,11 @@ def new_model(device: torch.device) -> TransformerEncoderCSI100:
     n_attn_heads = 4
     n_blocks = 1
     dropout = 0.25
-    n_components = 12
+    n_conditions = 12
 
     te_csi100 = TransformerEncoderCSI100(
         embed_dim=embed_dim,
-        n_components=n_components,
+        n_conditions=n_conditions,
         field_dims=field_dims,
         n_attn_heads=n_attn_heads,
         n_blocks=n_blocks,
