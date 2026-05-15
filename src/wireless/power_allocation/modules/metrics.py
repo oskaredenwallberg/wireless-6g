@@ -1,4 +1,5 @@
 import torch
+from wireless.csi_prediction.config import K
 
 #########################  POWER ALLOCATION  ##########################
 
@@ -14,25 +15,43 @@ def _rate(ri: torch.Tensor, cqi: torch.Tensor) -> torch.Tensor:
     assert (1 <=  ri.min()) & ( ri.max() <=  4), ( ri.min(),  ri.max())
     assert (0 <= cqi.min()) & (cqi.max() <= 15), (cqi.min(), cqi.max())
     assert ri.shape == cqi.shape, (ri.shape, cqi.shape)
-    lookup = RATE_LOOKUP.to(ri.device)
+    lookup = RATE_LOOKUP.to(cqi.device)
     return ri * lookup[cqi]
 
-def rate_total(ri: torch.Tensor, cqi1: torch.Tensor, cqi2: torch.Tensor) -> torch.Tensor:
-    ri_ = ri+1  # shift to 1..4 from 0..3
-    assert (1 <=  ri_.min()) and ( ri_.max() <=  4), ( ri_.min(),  ri_.max())
+def rate_total(csi: torch.Tensor) -> torch.Tensor:
+    assert csi.ndim == 2
+    assert csi.size(1) == K, csi.shape
+    ri, cqi1, cqi2, _, _ = csi.split(1, dim=1)
+    ri = ri+1  # shift to 1..4 from 0..3
+    assert (1 <=  ri.min()) and ( ri.max() <=  4), ( ri.min(),  ri.max())
     assert (0 <= cqi1.min()) and (cqi1.max() <= 15), (cqi1.min(), cqi1.max())
     assert (0 <= cqi2.min()) and (cqi2.max() <= 15), (cqi2.min(), cqi2.max())
-    assert ri_.shape == cqi1.shape == cqi2.shape, (ri_.shape, cqi1.shape, cqi2.shape)
-    ones = torch.ones_like(ri_)
+    assert ri.shape == cqi1.shape == cqi2.shape, (ri.shape, cqi1.shape, cqi2.shape)
+    ones = torch.ones_like(ri)
     cw1 = _rate(ones, cqi1)
     cw2 = _rate(ones, cqi2)
 
-    total_rate = torch.zeros_like(ri_, device=ri_.device, dtype=torch.float)
-    total_rate[ri_==1] =   cw1[ri_==1]
-    total_rate[ri_==2] =   cw1[ri_==2] +   cw2[ri_==2]
-    total_rate[ri_==3] =   cw1[ri_==3] + 2*cw2[ri_==3]
-    total_rate[ri_==4] = 2*cw1[ri_==4] + 2*cw2[ri_==4]
+    total_rate = torch.zeros_like(ri, device=ri.device, dtype=torch.float)
+    total_rate[ri==1] =   cw1[ri==1]
+    total_rate[ri==2] =   cw1[ri==2] +   cw2[ri==2]
+    total_rate[ri==3] =   cw1[ri==3] + 2*cw2[ri==3]
+    total_rate[ri==4] = 2*cw1[ri==4] + 2*cw2[ri==4]
     
     return total_rate
 
+
+def overestimate_mask(csi_prd: torch.Tensor, csi_tgt: torch.Tensor) -> torch.Tensor:
+    assert csi_prd.size(-1) == K
+    assert csi_prd.shape == csi_tgt.shape
+
+    ri_prd, cqi1_prd, cqi2_prd, _, _ = csi_prd.split(1, dim=1)
+    ri_tgt, cqi1_tgt, cqi2_tgt, _, _ = csi_tgt.split(1, dim=1)
+
+    mask = ri_prd > ri_tgt
+    mask |= cqi1_prd > cqi1_tgt
+
+    # only penalize cqi2 if second codeword is relevant
+    mask |= (ri_tgt >= 1) & (cqi2_prd > cqi2_tgt)   # ri in [0..3]
+
+    return mask
 

@@ -17,7 +17,6 @@ from wireless.csi_prediction.config import tau, wrap
 # - move rate_loss.ipynb as a script to src/
 # - compute communication metrics for all (store as comment in py script)
 
-
 # NOTE Experiment: Ordinal Loss (E[Ordinal] and CDF losses)
 bs_number = 1
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -49,7 +48,7 @@ for cv_fold in [1, 2, 3, 4, 5]:
     # vv unsure about best lr
     eo  = ExpectedOrdinalLoss()
     # vv requires lr=1e-4 annealing to 1e-5
-    emd = EarthMoversDistanceLoss(field_dims=field_dims, device=device)  # NOTE change back lr 1e-3
+    emd = EarthMoversDistanceLoss(field_dims=field_dims, device=device)
 
     # Loading and formatting data
     data_bs: torch.Tensor = torch.load(path_data, weights_only=True).to(device)
@@ -67,7 +66,7 @@ for cv_fold in [1, 2, 3, 4, 5]:
     train(
         model = model,
         optimizer = optimizer,
-        loss_fn = emd,
+        loss_fn = pce,
         dl_trn = dl_trn,
         dl_val = dl_val,
         dl_tst = dl_tst,
