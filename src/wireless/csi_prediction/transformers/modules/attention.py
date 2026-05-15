@@ -28,7 +28,7 @@ class MultiHeadSelfAttention(nn.Module):  # For encoder
         self.proj_dropout = nn.Dropout(p=0.5*dropout)
         self.linear_out = nn.Linear(embed_dim, embed_dim)  # context sharing across heads
 
-    def forward(self, x: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
         # x has shape [B, 100, 512], we have 8 attention heads
         batch_size, num_tokens, _ = x.shape
 
@@ -48,9 +48,7 @@ class MultiHeadSelfAttention(nn.Module):  # For encoder
 
         # scaled dot-product attention
         attention_matrix = torch.matmul(q, k.transpose(2, 3)) / math.sqrt(self.d_k)
-        # mask as a form of virtual padding for missing tokens
-        if mask is not None:
-            attention_matrix += mask
+
         # softmax
         attention_matrix = self.softmax(attention_matrix)  # [B, 8, 100, 100]
         attention_matrix = self.attn_dropout(attention_matrix)

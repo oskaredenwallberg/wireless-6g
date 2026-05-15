@@ -6,11 +6,10 @@ class CSIEncoder(nn.Module):
     def __init__(
             self,
             embed_dim : int,
-            w_i11 : bool,
             ):
         super().__init__()
-        field_dims = [4,16,16,24,5] if w_i11 else [4,16,16,5]
-        field_embs = [4,8,8,8,4]    if w_i11 else [8,8,8,8]
+        field_dims = [4,16,16,24,5]
+        field_embs = [4,8,8,8,4]
         self.proj_dim = sum(field_embs)
         self.embeds = nn.ModuleList(
             nn.Embedding(field_dims[i], field_embs[i])
@@ -32,7 +31,7 @@ class ConditionEncoder(nn.Module):
     def __init__(
             self,
             embed_dim : int,
-            n_components: int,
+            n_conditions: int,
             # dropout : float = 0.0,  # NOTE add later on
             ):
         super().__init__()
@@ -45,7 +44,7 @@ class ConditionEncoder(nn.Module):
         proj_dim = 16
         self.linear_pl = nn.Linear(8, proj_dim)
         self.linear_rb = nn.Linear(8, proj_dim)
-        self.linear_c = nn.Linear(n_components-2, proj_dim)
+        self.linear_c = nn.Linear(n_conditions-2, proj_dim)
 
         self.silu = nn.SiLU()
         self.norm = nn.LayerNorm(3*proj_dim)
