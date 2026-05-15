@@ -15,8 +15,8 @@ from wireless.csi_prediction.config import tau, wrap
 # NOTE Experiment: Ordinal Loss (E[Ordinal] and CDF losses)
 bs_number = 1
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-path_data  = f"./data/by_bs/data_bs{bs_number}"
-path_results = f"./results/tecsi/bs{bs_number}"
+path_data    = f"./data/by_bs/bs{bs_number}"
+path_results = f"./results/tecsi/bs{bs_number}/"
 
 for cv_fold in [1, 2, 3, 4, 5]:
     seed = random_seeds[cv_fold-1]
@@ -38,12 +38,15 @@ for cv_fold in [1, 2, 3, 4, 5]:
     stopper   = EarlyStopper(patience=patience)
     writer    = ResultWriter(path_results, bs_number, cv_fold)
 
+    # vv wants lr=1e-3 annealing to 1e-4
     pce = ProximityCrossEntropyLoss(k=field_dims, tau=tau, wrap=wrap, device=device)
+    # vv unsure about best lr
     eo  = ExpectedOrdinalLoss()
-    emd = EarthMoversDistanceLoss()
+    # vv requires lr=1e-4 annealing to 1e-5
+    emd = EarthMoversDistanceLoss(field_dims=field_dims, device=device)  # NOTE change back lr 1e-3
 
     # Loading and formatting data
-    data_bs: torch.Tensor = torch.load(path_data).to(device)
+    data_bs: torch.Tensor = torch.load(path_data, weights_only=True).to(device)
     data_bs = randperm_rb_group(data_bs).reshape(PL*UE, RB, -1)
     assert data_bs.shape == (sum(row_split), T, sum(col_split)), data_bs.shape
 
@@ -58,7 +61,7 @@ for cv_fold in [1, 2, 3, 4, 5]:
     train(
         model = model,
         optimizer = optimizer,
-        loss_fn = eo,
+        loss_fn = emd,
         dl_trn = dl_trn,
         dl_val = dl_val,
         dl_tst = dl_tst,
@@ -69,6 +72,6 @@ for cv_fold in [1, 2, 3, 4, 5]:
         writer = writer,
     )
 
-    print(path_results+f"/statedict{cv_fold}.pth")
-    torch.save(obj=model.state_dict(), f=path_results+f"/statedict{cv_fold}.pth")
+    print(path_results+f"statedict{cv_fold}.pth")
+    torch.save(obj=model.state_dict(), f=path_results+f"statedict{cv_fold}.pth")
 

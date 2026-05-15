@@ -46,7 +46,7 @@ class ResultWriter:
     def write_row(self, split: str, vals: list):
         assert isinstance(split, str), split
         assert len(vals) == len(self.header_cols), (len(vals), len(self.header_cols))
-        with open(self.path+f"BS{self.bs_number}/{split}{self.cv_fold}.csv", "a", encoding="utf-8") as f:
+        with open(self.path+f"{split}{self.cv_fold}.csv", "a", encoding="utf-8") as f:
             f.write(",".join(str(v) for v in vals) + "\n")
 
 

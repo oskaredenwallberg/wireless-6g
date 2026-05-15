@@ -130,7 +130,7 @@ def to_dataloaders(
         row_split : list[int],
         col_split : list[int],
         batch_size : int,
-    ) -> list[DataLoader, DataLoader, DataLoader]:
+    ) -> tuple[DataLoader, DataLoader, DataLoader]:
     """
     Combine tensors to a dataset and wrap with a dataloader. 
     dataset : csi_src, csi_tgt, conditions
@@ -140,20 +140,20 @@ def to_dataloaders(
     N = data.size(-1)
     
     index = torch.arange(M)
-    assert torch.sum(row_split) == M, (torch.sum(row_split), data.shape)
-    assert torch.sum(col_split) == N, (torch.sum(col_split), data.shape)
+    assert sum(row_split) == M, (sum(row_split), data.shape)
+    assert sum(col_split) == N, (sum(col_split), data.shape)
 
     components = data.split(col_split, dim=-1)
     ds = TensorDataset(*components)
     itrn, ival, itst = index.split(row_split, dim=0)
     ds_trn, ds_val, ds_tst = Subset(ds, itrn), Subset(ds, ival), Subset(ds, itst)
+    assert len(ds_trn) == row_split[0], len(ds_trn)
+    assert len(ds_val) == row_split[1], len(ds_val)
+    assert len(ds_tst) == row_split[2], len(ds_tst)
 
     dl_trn = DataLoader(ds_trn, batch_size=batch_size, shuffle=False, drop_last=False)
     dl_val = DataLoader(ds_val, batch_size=batch_size, shuffle=False, drop_last=False)
     dl_tst = DataLoader(ds_tst, batch_size=batch_size, shuffle=False, drop_last=False)
-    assert len(dl_trn) == row_split[0], len(dl_trn)
-    assert len(dl_val) == row_split[1], len(dl_val)
-    assert len(dl_tst) == row_split[2], len(dl_tst)
 
     return dl_trn, dl_val, dl_tst
 

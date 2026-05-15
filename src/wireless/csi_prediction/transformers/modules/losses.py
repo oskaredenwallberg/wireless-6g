@@ -65,8 +65,13 @@ class ExpectedOrdinalLoss(nn.Module):
 
 
 class EarthMoversDistanceLoss(nn.Module):
-    def __init__(self):
+    def __init__(
+            self,
+            field_dims: list[int],
+            device: torch.device,
+            ):
         super().__init__()
+        self.ordinals = [torch.arange(c, device=device) for c in field_dims]
 
     def forward(self, logits: list[torch.Tensor], labels: torch.Tensor) -> torch.Tensor:
         # logits : list[K] of [B*T, C]
@@ -79,14 +84,17 @@ class EarthMoversDistanceLoss(nn.Module):
         losses = []
         for k in range(K):
             logits_k = logits[k]
-            probas_k = logits_k.softmax(dim=1)
+            labels_k = labels[:, k]
             C = logits_k.size(1)
-            onehot_k = F.one_hot(labels[:, k], num_classes=C).to(dtype=logits_k.dtype, device=logits_k.device)
 
+            probas_k = logits_k.softmax(dim=1)
             cdf_probas_k = torch.cumsum(probas_k, dim=1)  # [B*T, C]
-            cdf_labels_k = torch.cumsum(onehot_k, dim=1)  # [B*T, C]
+            
+            ordinals_k = self.ordinals[k].to(device=logits_k.device, dtype=logits_k.dtype)
+            cdf_labels_k = ordinals_k.unsqueeze(0) >= labels_k.unsqueeze(1)  # [B*T, C]
 
-            loss_k = (cdf_probas_k - cdf_labels_k).abs().mean() / (C-1)
+            diff = cdf_probas_k - cdf_labels_k.to(dtype=logits_k.dtype)
+            loss_k = diff.abs().sum(dim=1).mean() / (C-1)
             losses.append(loss_k)
         
         return losses
@@ -134,7 +142,7 @@ class ProximityCrossEntropyLoss(nn.Module):
     def forward(self, logits: list[torch.Tensor], labels: torch.Tensor) -> torch.Tensor:
         # logits : list[K] of [B*T, C]
         # labels :            [B*T, K]
-        assert len(logits) == labels.size(-1) == self.n_fields, (len(labels), logits.shape)
+        assert len(logits) == labels.size(-1) == self.n_fields, (len(logits), labels.shape)
 
         losses = []
         for j in range(self.n_fields):

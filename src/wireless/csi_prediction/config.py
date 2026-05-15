@@ -26,10 +26,10 @@ epochs = 400
 warmup = 200  # num epochs before learning-rate scheduler becomes active
 patience = None
 weight_decay = 1e-2  # l2 norm causing weight decay - regularisation
-learning_rate = 1e-3
+learning_rate = 1e-4  # NOTE NOTE NOTE NOTE NOTE NOTE NOTE change back to 1e-3 NOTE
 t_0 = 10
 t_mult = 1
-eta_min = 1e-4  # learning rate min
+eta_min = 1e-5  # learning rate min  NOTE NOTE NOTE NOTE NOTE change back to 1e-4 NOTE
 
 # PCE params
 tau  = [0.4,   0.7,   0.7,   0.9,  0.4  ]
