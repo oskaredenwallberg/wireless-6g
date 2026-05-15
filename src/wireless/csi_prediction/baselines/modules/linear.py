@@ -1,5 +1,5 @@
 import torch
-from wireless.csi_prediction.config import component_split
+from wireless.csi_prediction.config import col_split
 
 class LinearCSI:
     def __init__(
@@ -12,7 +12,7 @@ class LinearCSI:
         # 5 CSI prediction heads, one per indicator
         # Combine all features for each head      
         # Store per-head parameters
-        src, tgt, cnd = trn.split(component_split, dim=1) # [5, 5, 12]
+        src, tgt, cnd = trn.split(col_split, dim=1) # [5, 5, 12]
         x = torch.cat([src, cnd], dim=1)
         y = tgt - src
         self.mu = x.mean(dim=0, keepdim=True)
@@ -25,7 +25,7 @@ class LinearCSI:
 
     def predict(self, tst: torch.Tensor) -> torch.Tensor:
         # Use per-head parameters to predict each of the fields
-        src, _, cnd = tst.split(component_split, dim=1) # [5, 5, 12]
+        src, _, cnd = tst.split(col_split, dim=1) # [5, 5, 12]
         x = torch.cat([src, cnd], dim=1)
         x = (x - self.mu) / self.sd
         prd: torch.Tensor = src + x @ self.theta

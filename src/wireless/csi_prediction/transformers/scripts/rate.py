@@ -59,7 +59,7 @@ def rate_stats(csi_tgt: torch.Tensor, csi_prd: torch.Tensor):
     rate_tgt = rate_total(csi_tgt)
 
     outage_mask = overestimate_mask(csi_prd, csi_tgt)
-    outage_mask[:] = False  # HACK remove me
+    outage_mask[:] = False  # HACK remove mask
     rate_prd[outage_mask] = 0.0
 
     err = rate_tgt - rate_prd
@@ -77,6 +77,13 @@ def rate_stats(csi_tgt: torch.Tensor, csi_prd: torch.Tensor):
 
 
 if __name__=="__main__":
+    # This is meant to load in the saved models from statedicts, pair them with the
+    # correct random BS data split, and infer the predicted CSI from the inputs.
+    # csi src, tgt and prd are returned together and can be used to compute the 
+    # physical transmission rate (heuristic, simplified), Results can be seen below.
+    # Any overshooting in RI, CQI1, CQI1 instantly sets the rate to 0 for the model due to BLER.
+    # Turse estimate but better than ignoring the overshooting.
+
     # NOTE Note to future self:
     # - When loading in statedict, adjust model architecture by commenting out
     #   blocks (norm, film etc layers) in the model, not just forward function
@@ -150,3 +157,7 @@ if __name__=="__main__":
 # STD          : 569.4592 Kbps      STD          : 104.5873 Kbps
 # RATE RATIO   : 69.9232%           RATE RATIO   : 101.1639%
 # OUTAGE RATE  : 25.1183%           OUTAGE RATE  : 0.0%
+
+
+
+
