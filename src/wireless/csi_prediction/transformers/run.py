@@ -11,6 +11,11 @@ from wireless.csi_prediction.config import embed_dim, T, K, field_dims, n_attn_h
 from wireless.csi_prediction.config import epochs, warmup, patience, weight_decay, learning_rate, t_0, t_mult, eta_min
 from wireless.csi_prediction.config import tau, wrap
 
+# TODO
+# - revert lr back to norma after training
+# - populate predictor table with nmae
+# - move rate_loss.ipynb as a script to src/
+# - compute communication metrics for all (store as comment in py script)
 
 # NOTE Experiment: Ordinal Loss (E[Ordinal] and CDF losses)
 bs_number = 1
