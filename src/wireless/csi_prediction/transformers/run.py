@@ -12,9 +12,11 @@ from wireless.csi_prediction.config import epochs, warmup, patience, weight_deca
 from wireless.csi_prediction.config import tau, wrap
 
 # TODO
-# - compute communication metrics for all (store as comment in py script)
-# - populate predictor table with nmae
-# - move rate_loss.ipynb as a script to src/
+# - add to discussion of further model improvements... PCE non symmetrical distribution
+#   probability mass. Only distributed probability mass below target value, meaning higher
+#   penalty for overshooting true label than undershooting, reflects the outage penalty
+#   and could proability decrease Rate Loss / Outage further despite increasing NMAE. 
+#   Though it is unclear if that is the metric we want to optimize, crude rate estimation heuristic. 
 
 # NOTE Experiment: Ordinal Loss (E[Ordinal] and CDF losses)
 bs_number = 1

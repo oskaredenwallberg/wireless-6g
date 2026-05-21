@@ -128,17 +128,17 @@ if __name__=="__main__":
 # RATE RATIO   : 79.0839%           RATE RATIO   : 100.8355%
 # OUTAGE RATE  : 17.0095%           OUTAGE RATE  : 0.0%
 
-# BS1_wo_MHSA                       BS1_wo_MHSA (no outage mask)
-# MAE          : 153.645 Kbps       MAE          : 25.8063 Kbps
-# STD          : 467.9352 Kbps      STD          : 78.2418 Kbps
-# RATE RATIO   : 83.0611%           RATE RATIO   : 100.62%
-# OUTAGE RATE  : 13.4693%           OUTAGE RATE  : 0.0%
-
 # BS1_wo_CosLR                      BS1_wo_CosLR (no outage mask)
 # MAE          : 137.1594 Kbps      MAE          : 22.7835 Kbps
 # STD          : 439.4042 Kbps      STD          : 71.3 Kbps
 # RATE RATIO   : 84.8851%           RATE RATIO   : 100.4066%
 # OUTAGE RATE  : 12.4007%           OUTAGE RATE  : 0.0%
+
+# BS1_wo_MHSA                       BS1_wo_MHSA (no outage mask)
+# MAE          : 153.645 Kbps       MAE          : 25.8063 Kbps
+# STD          : 467.9352 Kbps      STD          : 78.2418 Kbps
+# RATE RATIO   : 83.0611%           RATE RATIO   : 100.62%
+# OUTAGE RATE  : 13.4693%           OUTAGE RATE  : 0.0%
 
 # BS1_LossCE                        BS1_LossCE (no outage mask)
 # MAE          : 116.4134 Kbps      MAE          : 23.0014 Kbps
@@ -146,18 +146,14 @@ if __name__=="__main__":
 # RATE RATIO   : 87.1713%           RATE RATIO   : 100.0279%
 # OUTAGE RATE  : 11.0734%           OUTAGE RATE  : 0.0%
 
-# BS1_LossEMD                       BS1_LossEMD (no outage mask)
-# MAE          : 298.4547 Kbps      MAE          : 112.0663 Kbps
-# STD          : 509.6826 Kbps      STD          : 174.9829 Kbps
-# RATE RATIO   : 67.1105%           RATE RATIO   : 101.772%
-# OUTAGE RATE  : 42.9304%           OUTAGE RATE  : 0.0%
-
 # BS1_LossEO                        BS1_LossEO (no outage mask)
 # MAE          : 272.9315 Kbps      MAE          : 46.7433 Kbps
 # STD          : 569.4592 Kbps      STD          : 104.5873 Kbps
 # RATE RATIO   : 69.9232%           RATE RATIO   : 101.1639%
 # OUTAGE RATE  : 25.1183%           OUTAGE RATE  : 0.0%
 
-
-
-
+# BS1_LossEMD                       BS1_LossEMD (no outage mask)
+# MAE          : 298.4547 Kbps      MAE          : 112.0663 Kbps
+# STD          : 509.6826 Kbps      STD          : 174.9829 Kbps
+# RATE RATIO   : 67.1105%           RATE RATIO   : 101.772%
+# OUTAGE RATE  : 42.9304%           OUTAGE RATE  : 0.0%
