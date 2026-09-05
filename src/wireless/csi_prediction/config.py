@@ -10,7 +10,7 @@ col_split = [5, 5, n_conditions]   # src, tgt, cnd
 row_split = [90000, 10000, 10000]  # 110000 total
 
 
-# TECSI specifics:
+# PDCT specifics:
 # model params
 embed_dim = 384
 n_attn_heads = 4

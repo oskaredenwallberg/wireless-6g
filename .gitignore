@@ -1,10 +1,13 @@
 .deprecated/
 .venv/
 data/
+papers/
 results/
+
 *.DS_Store
-*.pdf
+*.pth
 *.csv
+*.ipynb
 __init__*
 
 # Byte-compiled / optimized / DLL files

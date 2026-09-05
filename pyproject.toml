@@ -5,6 +5,17 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "wireless"
 version = "0.1.0"
+dependencies = [
+    "numpy",
+    "torch",
+    "scipy",
+    "matplotlib",
+    "seaborn",
+    "pandas",
+    "tqdm",
+    "ipykernel",
+    "jupyter",
+]
 
 [tool.setuptools]
 package-dir = {"" = "src"}
