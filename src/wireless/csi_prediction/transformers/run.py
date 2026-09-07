@@ -22,7 +22,7 @@ from wireless.csi_prediction.config import tau, wrap
 bs_number = 1
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 path_data    = f"./data/by_bs/bs{bs_number}"
-path_results = f"./results/tecsi/bs{bs_number}/"
+path_results = f"./results/pdct/bs{bs_number}/"
 
 for cv_fold in [1, 2, 3, 4, 5]:
     seed = random_seeds[cv_fold-1]

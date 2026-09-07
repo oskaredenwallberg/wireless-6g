@@ -1,6 +1,7 @@
 import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
+import numpy as np
 
 from typing import Literal
 from matplotlib.ticker import PercentFormatter
@@ -52,7 +53,7 @@ palette = ["#0d1b2a", "#1b263b", "#415a77", "#778da9", "#bfcad9"] #e0e1dd
 
 
 
-def format_mae_bs(ax: plt.Axes) -> plt.Axes:
+def format_ax_mae_bs(ax: plt.Axes) -> str:
     df_bs = read_results(models=[f"BS{n}" for n in range(1, 6)], split="tst")
     df_mae_melt = df_bs[mae_fields+["model"]].melt(id_vars="model", var_name="mae", value_name="percentage")
     df_mae_melt["percentage"] *= 100
@@ -67,7 +68,7 @@ def format_mae_bs(ax: plt.Axes) -> plt.Axes:
     ax.set_ylim(0, 4.0)
     ax.set_xlabel("(a) Base Station", fontsize=11,)
     ax.set_ylabel("Normalized MAE [%]", fontsize=12,)
-    ax.set_title("NMAE vs. BS$_{1}$-BS$_{5}$ (2.4 M)", y=1.00, fontsize=11)
+    ax.set_title("NMAE vs. Base Stations", y=1.00, fontsize=11)  # BS$_{1}$-BS$_{5}$ (2.4 M)
     ax.set_xticks(ax.get_xticks(), [f"BS$_{int(n)}$" for n in range(1, 6)])
     ax.tick_params(axis="both", labelsize=10)
     ax.yaxis.set_major_formatter(PercentFormatter(xmax=100, decimals=1))
@@ -84,11 +85,11 @@ def format_mae_bs(ax: plt.Axes) -> plt.Axes:
     frame = legend.get_frame()
     frame.set_color("w")
     frame.set_edgecolor("none")
-    frame.set_alpha(0.6)
-    return ax
+    frame.set_alpha(0.2)
+    return "bs"
 
 
-def format_mae_size(ax: plt.Axes) -> plt.Axes:
+def format_ax_mae_size(ax: plt.Axes) -> str:
     models = ["BS1"] + [f"BS1_{n}Blocks" for n in range(2, 7)]
     params = [2.4, 4.2, 6.0, 7.8, 9.5, 11.3]
     df_blocks = read_results(models=models, split="tst")
@@ -126,25 +127,77 @@ def format_mae_size(ax: plt.Axes) -> plt.Axes:
     frame = legend.get_frame()
     frame.set_color("w")
     frame.set_edgecolor("none")
-    frame.set_alpha(0.6)
-    return ax
+    frame.set_alpha(0.2)
+    return "size"
+
+
+def format_ax_mae_power(ax: plt.Axes) -> str:
+    mean = pd.read_csv("./results/pdct/bs_nmae_by_power/mean1.csv", usecols=mae_fields).to_numpy()
+    std  = pd.read_csv("./results/pdct/bs_nmae_by_power/std1.csv", usecols=mae_fields).to_numpy()
+    power_levels = list(range(1, 11))
+
+    markers = ["v", "p", "d", "^"]
+    labels = ["RI", "CQI$_{1}$", "CQI$_{2}$", "PMI"]
+
+    for k in range(4):
+        ax.plot(
+            power_levels,
+            mean[:, k],
+            marker=markers[k],
+            linewidth=1.8,
+            markersize=5.5,
+            color=palette[k],
+            markeredgecolor="white",
+            markeredgewidth=0.4,
+            label=labels[k],
+        )
+
+        ax.fill_between(
+            power_levels,
+            mean[:, k] - std[:, k],
+            mean[:, k] + std[:, k],
+            color=palette[k],
+            alpha=0.25,
+            linewidth=0,
+        )
+
+    ax.set_box_aspect(1)
+    ax.set_title("NMAE vs. Target Power", y=1.00, fontsize=11) # P$_{\mathrm{tgt}}$ (BS$_{1}$, 2.4M)
+    ax.set_xlabel("(b) Target Power [W]", fontsize=11, labelpad=6)
+    ax.set_xticks(power_levels)
+    ax.tick_params(axis="both", labelsize=10)
+
+    legend = ax.legend(
+        loc="center right",
+        frameon=True,
+        ncol=1,
+        fontsize=7,
+    )
+    frame = legend.get_frame()
+    frame.set_color("w")
+    frame.set_edgecolor("none")
+    frame.set_alpha(0.2)
+    return "power"
+
 
 
 def plot_mae_combined(show=True, save=False):
     fig, (ax1, ax2) = plt.subplots(1,2,figsize=(6,3), sharey=True)
     plt.subplots_adjust(wspace=0.22)
-    ax1 = format_mae_bs(ax1)
-    ax2 = format_mae_size(ax2)
+    name1 = format_ax_mae_bs(ax1)
+    # name2 = format_ax_mae_size(ax2)
+    name2 = format_ax_mae_power(ax2)
 
     if save == True:
-        plt.savefig("./figs/mae_combined.pdf", format="pdf", bbox_inches="tight")
+        plt.tight_layout()
+        plt.savefig(f"./figs/nmae_{name1}_and_{name2}.pdf", format="pdf")
     if show == True:
         plt.tight_layout()
         plt.show()
 
 
 def main():
-    plot_mae_combined(show=True, save=False)
+    plot_mae_combined(show=True, save=True)
 
 
 if __name__=="__main__":

@@ -34,13 +34,12 @@ def head_accuracy(predictions: torch.Tensor, labels: torch.Tensor):
     return accuracies
 
 def head_mae(predictions: torch.Tensor, labels: torch.Tensor):
-    cardinalities = torch.tensor([4,16,16,12,5,74], device=labels.device).float()
+    cardinalities = torch.tensor([4,16,16,24,5,72], device=labels.device).float()
     maes = torch.zeros((6,), device=labels.device).float()
-    i11_k = 3
     for k in range(labels.size(1)):
         preds_k = predictions[:,k]
         labels_k = labels[:,k]
-        if k == i11_k:
+        if k == 3: # csi field i11
             diff = (preds_k - labels_k).abs()
             maes[k] = torch.min(diff, 24-diff).float().mean(dim=0) / (cardinalities[k] - 1)
         else:
