@@ -3,21 +3,9 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 import numpy as np
 
-from typing import Literal
 from matplotlib.ticker import PercentFormatter
-
-mae_fields = ["mae_ri", "mae_cqi1", "mae_cqi2", "mae_pmi"]
-acc_fields = ["acc_ri", "acc_cqi1", "acc_cqi2", "acc_pmi"]
-
-def read_results(models: list[str], split: Literal["trn", "val", "tst"]) -> pd.DataFrame:
-    data = []
-    for name in models:
-        for n in range(1, 6):
-            df = pd.read_csv(f"./results/pdct/{name}/{split}{n}.csv")
-            df["model"] = name
-            data.append(df)
-    return pd.concat(data, axis=0).reset_index(drop=True)
-
+from wireless.csi_prediction.config import mae_fields, acc_fields
+from wireless.csi_prediction.transformers.modules.data import read_results
 
 sns.set_style({
     "axes.edgecolor": "0.2",
@@ -49,8 +37,6 @@ plt.rcParams['figure.facecolor']  = 'white'
 plt.rcParams['axes.facecolor']    = 'white'
 
 palette = ["#0d1b2a", "#1b263b", "#415a77", "#778da9", "#bfcad9"] #e0e1dd
-
-
 
 
 def format_ax_mae_bs(ax: plt.Axes) -> str:

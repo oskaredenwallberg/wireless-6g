@@ -1,9 +1,119 @@
 import torch
 import pandas as pd
+
+from typing import Literal
 from torch.utils.data import TensorDataset, Subset, DataLoader
 
 
-# ============================== Setup ================================= #
+def azi_to_i11(azi: torch.Tensor):
+    cos, sin = azi.split(1, dim=1)
+    theta = torch.atan2(sin, cos)
+    theta = torch.remainder(theta + 2*torch.pi, 2*torch.pi)
+    i11 = 24.0 * theta / (2*torch.pi)
+    i11 = torch.remainder(i11.round().long(), 24)  # nearest bin 0..23
+    return i11.long()
+
+
+def randperm_rb_group(data: torch.Tensor):
+    assert data.ndim == 4
+    pl, ue, rb, c = data.shape
+    data = data.reshape(pl*ue, rb, c)
+
+    for i in range(rb):
+        randperm = torch.randperm(pl*ue)
+        data[:, i, :] = data[randperm, i, :]
+    
+    return data.reshape(pl, ue, rb, c)
+
+
+def reshape_n_tokens(t: torch.Tensor, n_tokens):
+    assert t.ndim == 2, t.ndim
+    n, d = t.shape
+    return t.reshape(n//n_tokens, n_tokens, d)
+
+
+def to_dataloaders(
+        data : torch.Tensor,
+        row_split : list[int],
+        col_split : list[int],
+        batch_size : int,
+    ) -> tuple[DataLoader, DataLoader, DataLoader]:
+    """
+    Combine tensors to a dataset and wrap with a dataloader. 
+    dataset : csi_src, csi_tgt, conditions
+    conditions : pl, rb, bs, ue
+    """
+    M = data.size( 0)
+    N = data.size(-1)
+    
+    index = torch.arange(M)
+    assert sum(row_split) == M, (sum(row_split), data.shape)
+    assert sum(col_split) == N, (sum(col_split), data.shape)
+
+    components = data.split(col_split, dim=-1)
+    ds = TensorDataset(*components)
+    itrn, ival, itst = index.split(row_split, dim=0)
+    ds_trn, ds_val, ds_tst = Subset(ds, itrn), Subset(ds, ival), Subset(ds, itst)
+    assert len(ds_trn) == row_split[0], len(ds_trn)
+    assert len(ds_val) == row_split[1], len(ds_val)
+    assert len(ds_tst) == row_split[2], len(ds_tst)
+
+    dl_trn = DataLoader(ds_trn, batch_size=batch_size, shuffle=False, drop_last=False)
+    dl_val = DataLoader(ds_val, batch_size=batch_size, shuffle=False, drop_last=False)
+    dl_tst = DataLoader(ds_tst, batch_size=batch_size, shuffle=False, drop_last=False)
+
+    return dl_trn, dl_val, dl_tst
+
+
+# This methods uses the fundamental input data to form the
+# preprocessed form of the input data to the TECSI100 model.
+def preprocess(
+        csi : torch.Tensor,
+        pl : torch.Tensor,
+        rb : torch.Tensor,
+        geo : torch.Tensor,
+        device : torch.device
+    ) -> torch.Tensor:
+    # transform i11 to sin and cos of azimuth
+    i11_i = 3
+    def i11_to_azi(csi: torch.Tensor) -> torch.Tensor:
+        i11 = csi[:, i11_i:i11_i+1]
+        theta = 2*torch.pi * i11 / 24
+        return torch.cat([theta.cos(), theta.sin()], dim=-1)
+    azi_i11 = i11_to_azi(csi)
+
+    bs, ue = geo.split([3,3], dim=1)
+    dxyz = ue - bs
+    dx, dy, _ = dxyz.split([1,1,1], dim=1)
+    r = dxyz.norm(dim=-1, keepdim=True)
+    theta = torch.atan2(dy, dx)
+
+    uxyz = dxyz.div(r + 1e-8)
+    lr = r.log1p()
+    lr = (lr - lr.mean()) / (lr.std() + 1e-8)  # standardized
+    azi = torch.cat([theta.cos(), theta.sin()], dim=-1)
+
+    data = torch.cat([
+        csi,
+        pl, rb, azi_i11, dx, dy, uxyz, lr, azi  # conditions
+    ], dim=1)
+
+    data = data.reshape(5, 100, data.size(-1)).to(torch.float32).to(device)
+    return data
+
+
+# Used when plotting and computing prediction stats
+def read_results(models: list[str], split: Literal["trn", "val", "tst"]) -> pd.DataFrame:
+    data = []
+    folds = range(1, 6)
+    for name in models:
+        for cv in folds:
+            df = pd.read_csv(f"./results/pdct/{name}/{split}{cv}.csv")
+            df["model"] = name
+            data.append(df)
+    return pd.concat(data, axis=0).reset_index(drop=True)
+
+
 
 # def get_data_by_bs(
 #         path : str, 
@@ -97,102 +207,3 @@ from torch.utils.data import TensorDataset, Subset, DataLoader
 #     theta = 2 * torch.pi * i11 / 24
 #     u = torch.stack([theta.cos(), theta.sin()], dim=1)
 #     return u.float()
-
-def azi_to_i11(azi: torch.Tensor):
-    cos, sin = azi.split(1, dim=1)
-    theta = torch.atan2(sin, cos)
-    theta = torch.remainder(theta + 2*torch.pi, 2*torch.pi)
-    i11 = 24.0 * theta / (2*torch.pi)
-    i11 = torch.remainder(i11.round().long(), 24)  # nearest bin 0..23
-    return i11.long()
-
-
-def randperm_rb_group(data: torch.Tensor):
-    assert data.ndim == 4
-    pl, ue, rb, c = data.shape
-    data = data.reshape(pl*ue, rb, c)
-
-    for i in range(rb):
-        randperm = torch.randperm(pl*ue)
-        data[:, i, :] = data[randperm, i, :]
-    
-    return data.reshape(pl, ue, rb, c)
-
-
-def reshape_n_tokens(t: torch.Tensor, n_tokens):
-    assert t.ndim == 2, t.ndim
-    n, d = t.shape
-    return t.reshape(n//n_tokens, n_tokens, d)
-
-
-def to_dataloaders(
-        data : torch.Tensor,
-        row_split : list[int],
-        col_split : list[int],
-        batch_size : int,
-    ) -> tuple[DataLoader, DataLoader, DataLoader]:
-    """
-    Combine tensors to a dataset and wrap with a dataloader. 
-    dataset : csi_src, csi_tgt, conditions
-    conditions : pl, rb, bs, ue
-    """
-    M = data.size( 0)
-    N = data.size(-1)
-    
-    index = torch.arange(M)
-    assert sum(row_split) == M, (sum(row_split), data.shape)
-    assert sum(col_split) == N, (sum(col_split), data.shape)
-
-    components = data.split(col_split, dim=-1)
-    ds = TensorDataset(*components)
-    itrn, ival, itst = index.split(row_split, dim=0)
-    ds_trn, ds_val, ds_tst = Subset(ds, itrn), Subset(ds, ival), Subset(ds, itst)
-    assert len(ds_trn) == row_split[0], len(ds_trn)
-    assert len(ds_val) == row_split[1], len(ds_val)
-    assert len(ds_tst) == row_split[2], len(ds_tst)
-
-    dl_trn = DataLoader(ds_trn, batch_size=batch_size, shuffle=False, drop_last=False)
-    dl_val = DataLoader(ds_val, batch_size=batch_size, shuffle=False, drop_last=False)
-    dl_tst = DataLoader(ds_tst, batch_size=batch_size, shuffle=False, drop_last=False)
-
-    return dl_trn, dl_val, dl_tst
-
-
-# This methods uses the fundamental in data to form the
-# preprocessed form of the in data to the TECSI100 model.
-def preprocess(
-        csi : torch.Tensor,
-        pl : torch.Tensor,
-        rb : torch.Tensor,
-        geo : torch.Tensor,
-        device : torch.device
-    ) -> torch.Tensor:
-    # transform i11 to sin and cos of azimuth
-    i11_i = 3
-    def i11_to_azi(csi: torch.Tensor) -> torch.Tensor:
-        i11 = csi[:, i11_i:i11_i+1]
-        theta = 2*torch.pi * i11 / 24
-        return torch.cat([theta.cos(), theta.sin()], dim=-1)
-    azi_i11 = i11_to_azi(csi)
-
-    bs, ue = geo.split([3,3], dim=1)
-    dxyz = ue - bs
-    dx, dy, _ = dxyz.split([1,1,1], dim=1)
-    r = dxyz.norm(dim=-1, keepdim=True)
-    theta = torch.atan2(dy, dx)
-
-    uxyz = dxyz.div(r + 1e-8)
-    lr = r.log1p()
-    lr = (lr - lr.mean()) / (lr.std() + 1e-8)  # standardized
-    azi = torch.cat([theta.cos(), theta.sin()], dim=-1)
-
-    data = torch.cat([
-        csi,
-        pl, rb, azi_i11, dx, dy, uxyz, lr, azi  # conditions
-    ], dim=1)
-    return data.reshape(5, 100, data.size(-1)).to(torch.float32).to(device)
-
-
-# ============================ Post Training =============================== #
-
-# ...

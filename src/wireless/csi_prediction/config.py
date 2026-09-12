@@ -34,3 +34,7 @@ eta_min = 1e-4
 # PCE params
 tau  = [0.4,   0.7,   0.7,   0.9,  0.4  ]
 wrap = [False, False, False, True, False]
+
+# Eval fields
+mae_fields = ["mae_ri", "mae_cqi1", "mae_cqi2", "mae_pmi"]
+acc_fields = ["acc_ri", "acc_cqi1", "acc_cqi2", "acc_pmi"]

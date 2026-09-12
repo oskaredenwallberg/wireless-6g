@@ -8,7 +8,6 @@ results/
 *.pth
 *.csv
 *.ipynb
-__init__*
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
