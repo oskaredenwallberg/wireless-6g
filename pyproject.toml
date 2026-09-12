@@ -6,6 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "wireless"
 version = "0.1.0"
 description = "ML/DL for research in 6G wireless networks."
+requires-python = ">=3.12"
 dependencies = [
     "numpy",
     "torch",

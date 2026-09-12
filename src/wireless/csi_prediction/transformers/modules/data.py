@@ -2,7 +2,10 @@ import torch
 import pandas as pd
 
 from typing import Literal
-from torch.utils.data import TensorDataset, Subset, DataLoader
+from torch.utils.data import TensorDataset, DataLoader
+Tensor = torch.Tensor
+
+from wireless.csi_prediction.config import split_feature, PL
 
 
 def azi_to_i11(azi: torch.Tensor):
@@ -26,43 +29,37 @@ def randperm_rb_group(data: torch.Tensor):
     return data.reshape(pl, ue, rb, c)
 
 
-def reshape_n_tokens(t: torch.Tensor, n_tokens):
+def reshape_n_tokens(t: Tensor, n_tokens):
     assert t.ndim == 2, t.ndim
     n, d = t.shape
     return t.reshape(n//n_tokens, n_tokens, d)
 
 
-def to_dataloaders(
-        data : torch.Tensor,
-        row_split : list[int],
-        col_split : list[int],
+def to_dataloader(
+        data : Tensor,
         batch_size : int,
-    ) -> tuple[DataLoader, DataLoader, DataLoader]:
-    """
-    Combine tensors to a dataset and wrap with a dataloader. 
-    dataset : csi_src, csi_tgt, conditions
-    conditions : pl, rb, bs, ue
-    """
-    M = data.size( 0)
-    N = data.size(-1)
-    
-    index = torch.arange(M)
-    assert sum(row_split) == M, (sum(row_split), data.shape)
-    assert sum(col_split) == N, (sum(col_split), data.shape)
-
-    components = data.split(col_split, dim=-1)
+    ) -> DataLoader:
+    F = data.size(-1)  # num features
+    assert data.ndim == 3, data.ndim
+    assert sum(split_feature) == F, (sum(split_feature), data.shape)
+    components = data.split(split_feature, dim=-1)
     ds = TensorDataset(*components)
-    itrn, ival, itst = index.split(row_split, dim=0)
-    ds_trn, ds_val, ds_tst = Subset(ds, itrn), Subset(ds, ival), Subset(ds, itst)
-    assert len(ds_trn) == row_split[0], len(ds_trn)
-    assert len(ds_val) == row_split[1], len(ds_val)
-    assert len(ds_tst) == row_split[2], len(ds_tst)
+    dl = DataLoader(ds, batch_size=batch_size, shuffle=False, drop_last=False)
+    return dl
 
-    dl_trn = DataLoader(ds_trn, batch_size=batch_size, shuffle=False, drop_last=False)
-    dl_val = DataLoader(ds_val, batch_size=batch_size, shuffle=False, drop_last=False)
-    dl_tst = DataLoader(ds_tst, batch_size=batch_size, shuffle=False, drop_last=False)
 
-    return dl_trn, dl_val, dl_tst
+# drop a power level from tensor dataset (e.g. trn and val)
+# used for power hold-out experiment
+def drop_power(
+        data: Tensor,
+        power: int,
+    ) -> Tensor:
+    assert data.ndim == 4, data.ndim
+    assert data.size(0) == PL, data.shape
+    assert 1 <= power <= PL, power
+
+    mask = torch.arange(1,PL+1) != power
+    return data[mask]
 
 
 # This methods uses the fundamental input data to form the
@@ -102,6 +99,8 @@ def preprocess(
     return data
 
 
+#================================ Experiments =====================================#
+
 # Used when plotting and computing prediction stats
 def read_results(models: list[str], split: Literal["trn", "val", "tst"]) -> pd.DataFrame:
     data = []
@@ -113,6 +112,39 @@ def read_results(models: list[str], split: Literal["trn", "val", "tst"]) -> pd.D
             data.append(df)
     return pd.concat(data, axis=0).reset_index(drop=True)
 
+
+# def to_dataloaders(
+#         data : Tensor,
+#         row_split : list[int],
+#         col_split : list[int],
+#         batch_size : int,
+#     ) -> tuple[DataLoader, DataLoader, DataLoader]:
+#     # XXX to become deprecated, new: split by ue -> randperm rb -> dataloaders
+#     """
+#     Combine tensors to a dataset and wrap with a dataloader. 
+#     dataset : csi_src, csi_tgt, conditions
+#     conditions : pl, rb, bs, ue
+#     """
+#     M = data.size( 0)
+#     N = data.size(-1)
+    
+#     index = torch.arange(M)
+#     assert sum(row_split) == M, (sum(row_split), data.shape)
+#     assert sum(col_split) == N, (sum(col_split), data.shape)
+
+#     components = data.split(col_split, dim=-1)
+#     ds = TensorDataset(*components)
+#     itrn, ival, itst = index.split(row_split, dim=0)
+#     ds_trn, ds_val, ds_tst = Subset(ds, itrn), Subset(ds, ival), Subset(ds, itst)
+#     assert len(ds_trn) == row_split[0], len(ds_trn)
+#     assert len(ds_val) == row_split[1], len(ds_val)
+#     assert len(ds_tst) == row_split[2], len(ds_tst)
+
+#     dl_trn = DataLoader(ds_trn, batch_size=batch_size, shuffle=False, drop_last=False)
+#     dl_val = DataLoader(ds_val, batch_size=batch_size, shuffle=False, drop_last=False)
+#     dl_tst = DataLoader(ds_tst, batch_size=batch_size, shuffle=False, drop_last=False)
+
+#     return dl_trn, dl_val, dl_tst
 
 
 # def get_data_by_bs(

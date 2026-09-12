@@ -5,9 +5,11 @@ RB = 100
 
 # data params
 batch_size = 512
-n_conditions = 12
-col_split = [5, 5, n_conditions]   # src, tgt, cnd
-row_split = [90000, 10000, 10000]  # 110000 total
+n_conditions = 8 # NOTE should be 12 here, for the old 22 feature datasets
+# col_split = [5, 5, n_conditions]   # src, tgt, cnd
+# row_split = [90000, 10000, 10000]  # 110000 total
+split_feature = [5, 5, n_conditions] # src, tgt, cnd
+split_ue = [9000, 1000, 1000]  # 11,000 user equipments (UEs) in total
 
 
 # PDCT specifics:

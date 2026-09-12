@@ -6,15 +6,14 @@ import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader
 
-from wireless.csi_prediction.transformers.modules.data import randperm_rb_group, to_dataloaders
+from wireless.csi_prediction.transformers.modules.data import randperm_rb_group, to_dataloader
 from wireless.csi_prediction.transformers.modules.model import load_model
 
 # HACK
 from wireless.csi_prediction.transformers.modules.training import flatten_tokens, csi_predictions, combine_pmi, head_mae
 
 from wireless.csi_prediction.config import random_seeds, UE, PL, RB
-from wireless.csi_prediction.config import batch_size, row_split, col_split
-from wireless.csi_prediction.config import T
+from wireless.csi_prediction.config import batch_size, split_feature, split_ue
 
 torch.set_printoptions(precision=3, sci_mode=False)
 
@@ -52,6 +51,8 @@ def evaluate_by_power(
             assert csi_tgt.size(1) == 6, csi_tgt.shape
             assert power.shape[0] == csi_prd.shape[0]
 
+            # NOTE Currently predicts per power level and not for entire BS.
+            # This is for the purposes of this project better and relevant.
             for pl in range(1, 11):
                 mask = power == pl
                 n = mask.sum()
@@ -80,18 +81,14 @@ def main():
         model = load_model(path=f"./results/pdct/BS{bs_number}/statedict{cv_fold}.pth", device=device)
 
         # Loading and formatting data
-        data_bs: torch.Tensor = torch.load(path_data, weights_only=True).to(device)
-        data_bs = randperm_rb_group(data_bs).reshape(PL*UE, RB, -1)
-        assert data_bs.shape == (sum(row_split), T, sum(col_split)), data_bs.shape
+        data: torch.Tensor = torch.load(path_data, weights_only=True).to(device)
+        F = sum(split_feature)
+        _, _, tst = data.split(split_ue, dim=1)
+        tst = randperm_rb_group(tst).reshape(-1, RB, F)  # [10*1000, 100, 18]
+        dl_tst = to_dataloader(tst, batch_size=batch_size)
 
-        dl_trn, dl_val, dl_tst = to_dataloaders(
-            data = data_bs, 
-            row_split = row_split, 
-            col_split = col_split, 
-            batch_size = batch_size
-        )
-
-        fold_mae.append(evaluate_by_power(model, dl_tst) * 100)
+        nmae = evaluate_by_power(model, dl_tst) * 100
+        fold_mae.append(nmae)
 
     fold_mae = torch.stack(fold_mae)
     cols = ["mae_ri", "mae_cqi1", "mae_cqi2", "mae_i11", "mae_i13", "mae_pmi"]
@@ -103,8 +100,8 @@ def main():
     df_nmae_u.to_csv(f"./results/pdct/bs_nmae_by_power/mean{bs_number}.csv")
     df_nmae_s.to_csv(f"./results/pdct/bs_nmae_by_power/std{bs_number}.csv")
 
-    # NOTE Continue here
-    # Load in all mae by power level in plots and plot average over base stations.
+
+
 
 if __name__=="__main__":
     main()
