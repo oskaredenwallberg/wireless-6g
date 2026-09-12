@@ -19,12 +19,12 @@ def main():
     path_data    = f"./data/by_bs/data_bs{bs_number}"
     path_results = f"./results/pdct/BS{bs_number}/"
 
-    for cv_fold in [1, 2, 3, 4, 5]:
+    for cv_fold in [1, 2, 3, 4, 5]: 
         seed = random_seeds[cv_fold-1]
         torch.manual_seed(seed)
         print("device", device)
 
-        # Instantiating model and components
+        # model
         model = TransformerEncoderCSI100(
             embed_dim = embed_dim,
             n_conditions = n_conditions,
@@ -34,14 +34,16 @@ def main():
             dropout = dropout,
         ).to(device)
 
+        # helpers
         optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate, weight_decay=weight_decay)
         scheduler = torch.optim.lr_scheduler.CosineAnnealingWarmRestarts(optimizer=optimizer, T_0=t_0, T_mult=t_mult, eta_min=eta_min)
         stopper   = EarlyStopper(patience=patience)
         writer    = ResultWriter(path_results, bs_number, cv_fold)
 
-        pce = ProximityCrossEntropyLoss(k=field_dims, tau=tau, wrap=wrap, device=device) # vv wants lr=1e-3 annealing to 1e-4
-        # eo  = ExpectedOrdinalLoss() # vv unsure about best lr
-        # emd = EarthMoversDistanceLoss(field_dims=field_dims, device=device) # vv requires lr=1e-4 annealing to 1e-5
+        # loss
+        pce = ProximityCrossEntropyLoss(k=field_dims, tau=tau, wrap=wrap, device=device) # wants lr=1e-3 annealing to 1e-4
+        # eo  = ExpectedOrdinalLoss() # unsure about best lr
+        # emd = EarthMoversDistanceLoss(field_dims=field_dims, device=device) # requires lr=1e-4 annealing to 1e-5
 
         # load data
         data: torch.Tensor = torch.load(path_data, weights_only=True).to(device)
@@ -50,7 +52,7 @@ def main():
         # split dataset
         trn, val, tst = data.split(split_ue, dim=1)
 
-        # drop power
+        # power hold-out
         if power_to_drop is not None:
             trn = drop_power(trn, power=power_to_drop)
             val = drop_power(val, power=power_to_drop)
@@ -65,7 +67,7 @@ def main():
         dl_val = to_dataloader(val, batch_size=batch_size)
         dl_tst = to_dataloader(tst, batch_size=batch_size)
 
-        # Training
+        # training
         train(
             model = model,
             optimizer = optimizer,
@@ -80,6 +82,7 @@ def main():
             writer = writer,
         )
 
+        # log and save
         print(path_results+f"statedict{cv_fold}.pth")
         # torch.save(obj=model.state_dict(), f=path_results+f"statedict{cv_fold}.pth")
 
