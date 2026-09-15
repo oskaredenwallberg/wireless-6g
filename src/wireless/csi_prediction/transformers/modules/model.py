@@ -3,6 +3,7 @@ import torch.nn as nn
 
 from .encoding import ConditionEncoder, CSIEncoder
 from .attention import MultiHeadSelfAttention
+from wireless.csi_prediction.config import embed_dim, field_dims, n_attn_heads, n_blocks, dropout, n_conditions
 
 class EncoderBlock(nn.Module):
     def __init__(
@@ -128,14 +129,16 @@ class TransformerEncoderCSI100(nn.Module):
         return [head(memory) for head in self.field_heads]  # [B, D/4] -> [B, C_i]
 
 
+
 def new_model(device: torch.device) -> TransformerEncoderCSI100:
     # parameters used for all stored state dicts in results/
-    embed_dim = 384
-    field_dims = [4,16,16,24,5]
-    n_attn_heads = 4
-    n_blocks = 1
-    dropout = 0.25
-    n_conditions = 12
+    # NOTE old settings
+    # embed_dim = 384
+    # field_dims = [4,16,16,24,5]
+    # n_attn_heads = 4
+    # n_blocks = 1
+    # dropout = 0.25
+    # n_conditions = 12
 
     te_csi100 = TransformerEncoderCSI100(
         embed_dim=embed_dim,

@@ -112,6 +112,16 @@ def read_results(models: list[str], split: Literal["trn", "val", "tst"]) -> pd.D
             data.append(df)
     return pd.concat(data, axis=0).reset_index(drop=True)
 
+# def read_results_by_power(models: list[str], metric: Literal["mean", "std"]) -> pd.DataFrame:
+#     data = []
+#     for name in models:
+#         df = pd.read_csv(f"./results/pdct/{name}/{metric}1.csv")
+#         df["model"] = name
+#         data.append(df)
+#     return pd.concat(data, axis=0).reset_index(drop=True)
+
+
+
 
 # def to_dataloaders(
 #         data : Tensor,

@@ -39,7 +39,7 @@ plt.rcParams['axes.facecolor']    = 'white'
 palette = ["#0d1b2a", "#1b263b", "#415a77", "#778da9", "#bfcad9"] #e0e1dd
 
 
-def format_ax_mae_bs(ax: plt.Axes) -> str:
+def ax_mae_bs(ax: plt.Axes) -> str:
     df_bs = read_results(models=[f"BS{n}" for n in range(1, 6)], split="tst")
     df_mae_melt = df_bs[mae_fields+["model"]].melt(id_vars="model", var_name="mae", value_name="percentage")
     df_mae_melt["percentage"] *= 100
@@ -75,7 +75,7 @@ def format_ax_mae_bs(ax: plt.Axes) -> str:
     return "bs"
 
 
-def format_ax_mae_size(ax: plt.Axes) -> str:
+def ax_mae_size(ax: plt.Axes) -> str:
     models = ["BS1"] + [f"BS1_{n}Blocks" for n in range(2, 7)]
     params = [2.4, 4.2, 6.0, 7.8, 9.5, 11.3]
     df_blocks = read_results(models=models, split="tst")
@@ -117,7 +117,7 @@ def format_ax_mae_size(ax: plt.Axes) -> str:
     return "size"
 
 
-def format_ax_mae_power(ax: plt.Axes) -> str:
+def ax_mae_power(ax: plt.Axes) -> str:
     mean = pd.read_csv("./results/pdct/bs_nmae_by_power/mean1.csv", usecols=mae_fields).to_numpy()
     std  = pd.read_csv("./results/pdct/bs_nmae_by_power/std1.csv", usecols=mae_fields).to_numpy()
     power_levels = list(range(1, 11))
@@ -154,7 +154,7 @@ def format_ax_mae_power(ax: plt.Axes) -> str:
     ax.tick_params(axis="both", labelsize=10)
 
     legend = ax.legend(
-        loc="center right",
+        loc="upper right",
         frameon=True,
         ncol=1,
         fontsize=7,
@@ -166,13 +166,78 @@ def format_ax_mae_power(ax: plt.Axes) -> str:
     return "power"
 
 
+def ax_mae_holdout(ax: plt.Axes) -> str:
+    models = [
+        "BS1_holdout_pl1", "BS1_holdout_pl2", "BS1_holdout_pl3", "BS1_holdout_pl4", "BS1_holdout_pl5",
+        "BS1_holdout_pl6", "BS1_holdout_pl7", "BS1_holdout_pl8", "BS1_holdout_pl9", "BS1_holdout_pl10",
+    ]
+    mean = np.empty((10, 4), dtype=float)
+    std  = np.empty((10, 4), dtype=float)
+
+    field_idx = [0, 1, 2, 5]
+    for i, name in enumerate(models):
+        df_u = pd.read_csv(f"./results/pdct/{name}/mean1.csv", index_col=0)
+        df_s = pd.read_csv(f"./results/pdct/{name}/std1.csv",  index_col=0)
+        mean[i, :] = df_u.values[i, field_idx]
+        std[ i, :] = df_s.values[i, field_idx]
+    
+    power_levels = list(range(1, 11))
+
+    markers = ["v", "p", "d", "^"]
+    labels = ["RI", "CQI$_{1}$", "CQI$_{2}$", "PMI"]
+
+    for k in range(4):
+        ax.plot(
+            power_levels,
+            mean[:, k],
+            marker=markers[k],
+            linewidth=1.8,
+            markersize=5.5,
+            color=palette[k],
+            markeredgecolor="white",
+            markeredgewidth=0.4,
+            label=labels[k],
+        )
+
+        ax.fill_between(
+            power_levels,
+            mean[:, k] - std[:, k],
+            mean[:, k] + std[:, k],
+            color=palette[k],
+            alpha=0.25,
+            linewidth=0,
+        )
+
+    ax.set_box_aspect(1)
+    ax.set_ylabel("Normalized MAE [%]", fontsize=12,)
+    ax.set_title("NMAE vs. Target Power", y=1.00, fontsize=11) # P$_{\mathrm{tgt}}$ (BS$_{1}$, 2.4M)
+    ax.set_xlabel("(b) Target Power [W]", fontsize=11, labelpad=6)
+    ax.set_xticks(power_levels)
+    ax.tick_params(axis="both", labelsize=10)
+    ax.yaxis.set_major_formatter(PercentFormatter(xmax=100, decimals=1))
+
+    legend = ax.legend(
+        loc="upper right",
+        frameon=True,
+        ncol=1,
+        fontsize=7,
+    )
+    frame = legend.get_frame()
+    frame.set_color("w")
+    frame.set_edgecolor("none")
+    frame.set_alpha(0.2)
+    return "holdout"
+
 
 def plot_mae_combined(show=True, save=False):
     fig, (ax1, ax2) = plt.subplots(1,2,figsize=(6,3), sharey=True)
     plt.subplots_adjust(wspace=0.22)
-    name1 = format_ax_mae_bs(ax1)
-    # name2 = format_ax_mae_size(ax2)
-    name2 = format_ax_mae_power(ax2)
+    # name1 = ax_mae_holdout(ax1)
+    name1 = ax_mae_bs(ax1)
+    name2 = ax_mae_power(ax2)
+    # name2 = ax_mae_size(ax2)
+
+    print(f"plotting : nmae_{name1}_and_{name2}")
 
     if save == True:
         plt.tight_layout()

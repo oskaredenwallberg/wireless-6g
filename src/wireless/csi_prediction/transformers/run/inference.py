@@ -67,39 +67,43 @@ def evaluate_by_power(
 
 
 def main():
-    bs_number = 5
+    bs_number = 1
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    fold_mae = []
-    
     path_data = f"./data/by_bs/data_bs{bs_number}"
     
-    for cv_fold in [1, 2, 3, 4, 5]:
-        seed = random_seeds[cv_fold-1]
-        torch.manual_seed(seed)
-        print(f"BS{bs_number}, fold {cv_fold}")
+    for power_to_drop in range(1,11):
+        fold_mae = []
+        path_results = f"./results/pdct/BS{bs_number}_holdout_pl{power_to_drop}/"
 
-        model = load_model(path=f"./results/pdct/BS{bs_number}/statedict{cv_fold}.pth", device=device)
+        for cv_fold in [1, 2, 3, 4, 5]:
+            seed = random_seeds[cv_fold-1]
+            torch.manual_seed(seed)
+            print(f"BS{bs_number}, fold {cv_fold}")
 
-        # Loading and formatting data
-        data: torch.Tensor = torch.load(path_data, weights_only=True).to(device)
-        F = sum(split_feature)
-        _, _, tst = data.split(split_ue, dim=1)
-        tst = randperm_rb_group(tst).reshape(-1, RB, F)  # [10*1000, 100, 18]
-        dl_tst = to_dataloader(tst, batch_size=batch_size)
+            # model = load_model(path=f"./results/pdct/BS{bs_number}/statedict{cv_fold}.pth", device=device)
+            model = load_model(path=path_results+f"statedict{cv_fold}.pth", device=device)
 
-        nmae = evaluate_by_power(model, dl_tst) * 100
-        fold_mae.append(nmae)
+            # Loading and formatting data
+            data: torch.Tensor = torch.load(path_data, weights_only=True).to(device)
+            F = sum(split_feature)
+            _, _, tst = data.split(split_ue, dim=1)
+            tst = randperm_rb_group(tst).reshape(-1, RB, F)  # [10*1000, 100, 18]
+            dl_tst = to_dataloader(tst, batch_size=batch_size)
 
-    fold_mae = torch.stack(fold_mae)
-    cols = ["mae_ri", "mae_cqi1", "mae_cqi2", "mae_i11", "mae_i13", "mae_pmi"]
-    plvl = list(range(1, 11))
+            nmae = evaluate_by_power(model, dl_tst) * 100
+            fold_mae.append(nmae)
 
-    df_nmae_u = pd.DataFrame(data=fold_mae.mean(dim=0).numpy(), columns=cols, index=plvl)
-    df_nmae_s = pd.DataFrame(data=fold_mae.std(dim=0).numpy(), columns=cols, index=plvl,)
+        fold_mae = torch.stack(fold_mae)
+        cols = ["mae_ri", "mae_cqi1", "mae_cqi2", "mae_i11", "mae_i13", "mae_pmi"]
+        plvl = list(range(1, 11))
 
-    df_nmae_u.to_csv(f"./results/pdct/bs_nmae_by_power/mean{bs_number}.csv")
-    df_nmae_s.to_csv(f"./results/pdct/bs_nmae_by_power/std{bs_number}.csv")
+        df_nmae_u = pd.DataFrame(data=fold_mae.mean(dim=0).numpy(), columns=cols, index=plvl)
+        df_nmae_s = pd.DataFrame(data=fold_mae.std(dim=0).numpy(), columns=cols, index=plvl,)
 
+        # df_nmae_u.to_csv(f"./results/pdct/bs_nmae_by_power/mean{bs_number}.csv")
+        # df_nmae_s.to_csv(f"./results/pdct/bs_nmae_by_power/std{bs_number}.csv")
+        df_nmae_u.to_csv(path_results+f"mean{bs_number}.csv")
+        df_nmae_s.to_csv(path_results+f"std{bs_number}.csv")
 
 
 
