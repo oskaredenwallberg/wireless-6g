@@ -84,7 +84,7 @@ def main():
 
         # log and save
         print(path_results+f"statedict{cv_fold}.pth")
-        # torch.save(obj=model.state_dict(), f=path_results+f"statedict{cv_fold}.pth")
+        torch.save(obj=model.state_dict(), f=path_results+f"statedict{cv_fold}.pth")
 
 if __name__ == "__main__":
     main()

@@ -100,8 +100,6 @@ def main():
         df_nmae_u = pd.DataFrame(data=fold_mae.mean(dim=0).numpy(), columns=cols, index=plvl)
         df_nmae_s = pd.DataFrame(data=fold_mae.std(dim=0).numpy(), columns=cols, index=plvl,)
 
-        # df_nmae_u.to_csv(f"./results/pdct/bs_nmae_by_power/mean{bs_number}.csv")
-        # df_nmae_s.to_csv(f"./results/pdct/bs_nmae_by_power/std{bs_number}.csv")
         df_nmae_u.to_csv(path_results+f"mean{bs_number}.csv")
         df_nmae_s.to_csv(path_results+f"std{bs_number}.csv")
 
