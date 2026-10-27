@@ -32,7 +32,7 @@ print(df_mae_s.round(3))
 
 
 # NMAE (mean ± std) for a single model
-df_model = read_results(models=["BS1_FiLM_FNN"], split="tst")
+df_model = read_results(models=["BS1_trn_val_BS2_tst"], split="tst")
 df_grp = df_model.groupby("model")
 
 df_mae_u = df_grp[mae_fields].mean() * 100

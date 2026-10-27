@@ -167,17 +167,18 @@ def ax_mae_power(ax: plt.Axes) -> str:
 
 
 def ax_mae_holdout(ax: plt.Axes) -> str:
+    bs_number = 2
     models = [
-        "BS1_holdout_pl1", "BS1_holdout_pl2", "BS1_holdout_pl3", "BS1_holdout_pl4", "BS1_holdout_pl5",
-        "BS1_holdout_pl6", "BS1_holdout_pl7", "BS1_holdout_pl8", "BS1_holdout_pl9", "BS1_holdout_pl10",
+        f"BS{bs_number}_holdout_pl1", f"BS{bs_number}_holdout_pl2", f"BS{bs_number}_holdout_pl3", f"BS{bs_number}_holdout_pl4", f"BS{bs_number}_holdout_pl5",
+        f"BS{bs_number}_holdout_pl6", f"BS{bs_number}_holdout_pl7", f"BS{bs_number}_holdout_pl8", f"BS{bs_number}_holdout_pl9", f"BS{bs_number}_holdout_pl10",
     ]
     mean = np.empty((10, 4), dtype=float)
     std  = np.empty((10, 4), dtype=float)
 
     field_idx = [0, 1, 2, 5]
     for i, name in enumerate(models):
-        df_u = pd.read_csv(f"./results/pdct/{name}/mean1.csv", index_col=0)
-        df_s = pd.read_csv(f"./results/pdct/{name}/std1.csv",  index_col=0)
+        df_u = pd.read_csv(f"./results/pdct/{name}/mean{bs_number}.csv", index_col=0)
+        df_s = pd.read_csv(f"./results/pdct/{name}/std{bs_number}.csv",  index_col=0)
         mean[i, :] = df_u.values[i, field_idx]
         std[ i, :] = df_s.values[i, field_idx]
     
@@ -209,9 +210,10 @@ def ax_mae_holdout(ax: plt.Axes) -> str:
         )
 
     ax.set_box_aspect(1)
+    ax.set_ylim(-1.5, 31.5)
     ax.set_ylabel("Normalized MAE [%]", fontsize=12,)
-    ax.set_title("NMAE vs. Target Power", y=1.00, fontsize=11) # P$_{\mathrm{tgt}}$ (BS$_{1}$, 2.4M)
-    ax.set_xlabel("(b) Target Power [W]", fontsize=11, labelpad=6)
+    ax.set_title("NMAE vs. Holdout Power", y=1.00, fontsize=11) # P$_{\mathrm{tgt}}$ (BS$_{1}$, 2.4M)
+    ax.set_xlabel("(a) Holdout Power [W]", fontsize=11, labelpad=6)
     ax.set_xticks(power_levels)
     ax.tick_params(axis="both", labelsize=10)
     ax.yaxis.set_major_formatter(PercentFormatter(xmax=100, decimals=1))
@@ -232,8 +234,8 @@ def ax_mae_holdout(ax: plt.Axes) -> str:
 def plot_mae_combined(show=True, save=False):
     fig, (ax1, ax2) = plt.subplots(1,2,figsize=(6,3), sharey=True)
     plt.subplots_adjust(wspace=0.22)
-    # name1 = ax_mae_holdout(ax1)
-    name1 = ax_mae_bs(ax1)
+    name1 = ax_mae_holdout(ax1)
+    # name1 = ax_mae_bs(ax1)
     name2 = ax_mae_power(ax2)
     # name2 = ax_mae_size(ax2)
 
