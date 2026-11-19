@@ -1,0 +1,19 @@
+{
+    "configurations": [
+        {
+            "name": "Mac",
+            "includePath": [
+                "${workspaceFolder}/**",
+                "/Users/oskarwallberg/.pyenv/versions/3.14.0/include/python3.14",
+                "/Users/oskarwallberg/dev/github/research/wireless-6g/.venv/lib/python3.14/site-packages/torch/include",
+                "/Users/oskarwallberg/dev/github/research/wireless-6g/.venv/lib/python3.14/site-packages/torch/include/torch/csrc/api/include"
+            ],
+            "defines": [],
+            "compilerPath": "/usr/bin/clang",
+            "cStandard": "gnu17",
+            "cppStandard": "c++20",
+            "intelliSenseMode": "macos-clang-arm64"
+        }
+    ],
+    "version": 4
+}

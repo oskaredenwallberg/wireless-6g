@@ -27,3 +27,8 @@ package-dir = {"" = "src"}
 [tool.setuptools.packages.find]
 where = ["src"]
 include = ["wireless*"]
+
+[dependency-groups]
+dev = [
+    "ninja>=1.13.2",
+]

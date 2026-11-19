@@ -1,0 +1,11 @@
+# PPO priorities
+#       ↓
+# verify temporal QoS learning works
+#       ↓
+# two PPO heads: scheduling / power priorities
+#       ↓
+# replace power allocation with learned policy
+#       ↓
+# learned scheduling scores + exact assignment
+#       ↓
+# GNN / joint design later

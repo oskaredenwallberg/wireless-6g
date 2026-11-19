@@ -1,0 +1,49 @@
+function PMI=i11i12i13toPMI(i11,i12,i13,RI)
+
+if RI==1
+    PMI=i11;
+    if PMI<0
+        PMI=0;
+    elseif PMI>23
+        PMI=23; %保证PMI落在规定范围内
+    end
+elseif RI==2
+    if i13<=2
+        PMI=i11;
+        if PMI<0
+            PMI=0;
+        elseif PMI>23
+            PMI=23;
+        end
+    elseif i13==3
+        PMI=i11+24;
+        if PMI<24
+            PMI=24;
+        elseif PMI>47
+            PMI=47;
+        end
+    elseif i13>=4
+        PMI=i11+48;
+        if PMI<48
+            PMI=48;
+        elseif PMI>71
+            PMI=71;
+        end
+    end
+elseif RI==3
+    PMI=i11;
+    if PMI<0
+        PMI=0;
+    elseif PMI>23
+        PMI=23;
+    end
+elseif RI==4
+    PMI=i11;
+    if PMI<0
+        PMI=0;
+    elseif PMI>11
+        PMI=11;
+    end
+end
+
+end
