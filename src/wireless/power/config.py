@@ -1,6 +1,10 @@
+import torch
+
 SEED = 2  # default experimentation seed
 seeds = [2, 4, 8, 16, 32]
+device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
+PL_4W = 3
 BS = 5      # num base stations
 PL = 10     # num power levels
 UE = 11000  # num user equipment
@@ -13,9 +17,22 @@ MAX_BS_POWER = 400  # maximum of 400 W per BS
 
 EPS = 1e-6
 
-
 # slow loop
 K_ITER = 1000  # rerun UE-BS assingment in slow loop every k iterations
+
+
+DT_SIM   = 20
+DT_MOB   = 200
+DT_ASSOC = 1000
+DT_PILOT = 20
+DT_SCHED = 20
+DT_ALLOC = 20
+
+T_MOB   = DT_MOB   // DT_SIM
+T_ASSOC = DT_ASSOC // DT_SIM
+T_PILOT = DT_PILOT   // DT_SIM
+T_SCHED = DT_SCHED // DT_SIM
+T_ALLOC = DT_ALLOC // DT_SIM
 
 # SLOW LOOP - edge controller
 # every K ms:
